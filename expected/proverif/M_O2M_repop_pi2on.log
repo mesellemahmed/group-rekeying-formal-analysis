@@ -1,0 +1,163 @@
+Process 0 (that is, the initial process):
+(
+    {1}out(c, pk(skK));
+    {2}out(c, senc((tJoin,e1,k2,kr1,K1),h(ctxC,nC)));
+    {3}out(c, senc((tJoin,e2,gn1,kr2,K2),h(ctxB,nB)));
+    {4}let m: bitstring = senc((tRoot,kr2),k2) in
+    {5}out(c, (m,sign(m,skK)));
+    {6}let m_1: bitstring = senc((tRekey,e2,K2),kr2) in
+    {7}out(c, (m_1,sign(m_1,skK)));
+    {8}let m_2: bitstring = senc((tRoot,kr3),k2) in
+    {9}out(c, (m_2,sign(m_2,skK)));
+    {10}let m_3: bitstring = senc((tRekey,e3,K3),kr3) in
+    {11}out(c, (m_3,sign(m_3,skK)));
+    {12}out(c, senc((tJoin,e4,gn1e,kr4,K4),h(ctxE,nE)));
+    {13}let m_4: bitstring = senc((tRoot,kr4),gn1e) in
+    {14}out(c, (m_4,sign(m_4,skK)));
+    {15}let m_5: bitstring = senc((tRoot,kr4),k2) in
+    {16}out(c, (m_5,sign(m_5,skK)));
+    {17}let m_6: bitstring = senc((tRekey,e4,K4),kr4) in
+    {18}out(c, (m_6,sign(m_6,skK)))
+) | (
+    {19}in(c, m_7: bitstring);
+    {20}let (=tJoin,=e4,gn: key,kr: key,K: key) = sdec(m_7,h(ctxE,nE)) in
+    {21}event InstallE(e4,K)
+) | (
+    {22}out(c, ctxB);
+    {23}out(c, gn1);
+    {24}out(c, kr2);
+    {25}out(c, K2)
+)
+
+-- Query not attacker(K4[]) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker(K4[])
+RESULT not attacker(K4[]) is true.
+-- Query not attacker(K2[]) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker(K2[])
+goal reachable: attacker(K2[])
+
+Derivation:
+
+1. The message K2[] may be sent to the attacker at output {25}.
+attacker(K2[]).
+
+2. By 1, attacker(K2[]).
+The goal is reached, represented in the following fact:
+attacker(K2[]).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {22}
+
+out(c, ~M_1) with ~M_1 = gn1 at {23}
+
+out(c, ~M_2) with ~M_2 = kr2 at {24}
+
+out(c, ~M_3) with ~M_3 = K2 at {25}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k2,kr1,K1),h(ctxC,nC)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,gn1,kr2,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRoot,kr2),k2), ~M_8 = sign(senc((tRoot,kr2),k2),skK) at {5}
+
+out(c, (~M_9,~M_10)) with ~M_9 = senc((tRekey,e2,K2),kr2), ~M_10 = sign(senc((tRekey,e2,K2),kr2),skK) at {7}
+
+out(c, (~M_11,~M_12)) with ~M_11 = senc((tRoot,kr3),k2), ~M_12 = sign(senc((tRoot,kr3),k2),skK) at {9}
+
+out(c, (~M_13,~M_14)) with ~M_13 = senc((tRekey,e3,K3),kr3), ~M_14 = sign(senc((tRekey,e3,K3),kr3),skK) at {11}
+
+out(c, ~M_15) with ~M_15 = senc((tJoin,e4,gn1e,kr4,K4),h(ctxE,nE)) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,kr4),gn1e), ~M_17 = sign(senc((tRoot,kr4),gn1e),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRoot,kr4),k2), ~M_19 = sign(senc((tRoot,kr4),k2),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e4,K4),kr4), ~M_21 = sign(senc((tRekey,e4,K4),kr4),skK) at {18}
+
+The attacker has the message ~M_3 = K2.
+A trace has been found.
+RESULT not attacker(K2[]) is false.
+-- Query not event(InstallE(e4[],K4[])) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Starting query not event(InstallE(e4[],K4[]))
+goal reachable: event(InstallE(e4[],K4[]))
+
+Derivation:
+
+1. The message senc((tJoin,e4[],gn1e[],kr4[],K4[]),h(ctxE[],nE[])) may be sent to the attacker at output {12}.
+attacker(senc((tJoin,e4[],gn1e[],kr4[],K4[]),h(ctxE[],nE[]))).
+
+2. The message senc((tJoin,e4[],gn1e[],kr4[],K4[]),h(ctxE[],nE[])) that the attacker may have by 1 may be received at input {19}.
+So event InstallE(e4[],K4[]) may be executed at {21}.
+event(InstallE(e4[],K4[])).
+
+3. By 2, event(InstallE(e4[],K4[])).
+The goal is reached, represented in the following fact:
+event(InstallE(e4[],K4[])).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {22}
+
+out(c, ~M_1) with ~M_1 = gn1 at {23}
+
+out(c, ~M_2) with ~M_2 = kr2 at {24}
+
+out(c, ~M_3) with ~M_3 = K2 at {25}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k2,kr1,K1),h(ctxC,nC)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,gn1,kr2,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRoot,kr2),k2), ~M_8 = sign(senc((tRoot,kr2),k2),skK) at {5}
+
+out(c, (~M_9,~M_10)) with ~M_9 = senc((tRekey,e2,K2),kr2), ~M_10 = sign(senc((tRekey,e2,K2),kr2),skK) at {7}
+
+out(c, (~M_11,~M_12)) with ~M_11 = senc((tRoot,kr3),k2), ~M_12 = sign(senc((tRoot,kr3),k2),skK) at {9}
+
+out(c, (~M_13,~M_14)) with ~M_13 = senc((tRekey,e3,K3),kr3), ~M_14 = sign(senc((tRekey,e3,K3),kr3),skK) at {11}
+
+out(c, ~M_15) with ~M_15 = senc((tJoin,e4,gn1e,kr4,K4),h(ctxE,nE)) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,kr4),gn1e), ~M_17 = sign(senc((tRoot,kr4),gn1e),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRoot,kr4),k2), ~M_19 = sign(senc((tRoot,kr4),k2),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e4,K4),kr4), ~M_21 = sign(senc((tRekey,e4,K4),kr4),skK) at {18}
+
+in(c, ~M_15) with ~M_15 = senc((tJoin,e4,gn1e,kr4,K4),h(ctxE,nE)) at {19}
+
+event InstallE(e4,K4) at {21} (goal)
+
+The event InstallE(e4,K4) is executed at {21}.
+A trace has been found.
+RESULT not event(InstallE(e4[],K4[])) is false.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query not attacker(K4[]) is true.
+
+Query not attacker(K2[]) is false.
+
+Query not event(InstallE(e4[],K4[])) is false.
+
+--------------------------------------------------------------
+
+# model=M_O2M_repop_pi2on.pv start=2026-12-21T22:44:56Z end=2026-12-21T22:44:57Z rc=0
+# model_sha256=5b8794645ddf09486f630ef2e3896c7d9e463fd6429025473d2c9cfcdfeaf254
+# tool=proverif 2.05 (docker koenyskout/proverif:version2.05)

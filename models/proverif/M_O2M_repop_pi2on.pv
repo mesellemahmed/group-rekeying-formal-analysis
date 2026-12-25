@@ -1,0 +1,57 @@
+
+free c: channel.
+type key.  type skey.  type pkey.
+fun senc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; sdec(senc(m, k), k) = m.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+fun h(key, bitstring): key.            (* clé de réponse liée à la requête (OSCORE) *)
+const tJoin, tNode, tRoot, tRekey: bitstring.
+free e1, e2, e3, e4, e5: bitstring.    (* numéros d'époque, publics *)
+
+(* M-O2M, RFC 9594 §6.2 : noeud interne n1 (feuilles de B, puis de E) ; C sous n2 ; racine.
+   Scenario : e1 C adhere sous n2 ; e2 B adhere sous n1 (cle de noeud gn1) ; e3 B part (n1 vide,
+   racine renouvelee) ; e4 E repeuple n1.  Variante : pi2 = on.
+   Compromission : etat de B a son depart (ctxB, gn1, kr2, K2), phase 0 ; aucune autre. *)
+free K1, K2, K3, K4: key [private].
+free ctxB, ctxC, ctxE: key [private].
+free gn1, gn1e, k2, kr1, kr2, kr3, kr4: key [private].
+free skK: skey [private].
+free nB, nC, nE: bitstring.
+letfun sgn(m: bitstring) = (m, sign(m, skK)).
+event InstallE(bitstring, key).
+
+(* F1 : K4, cle de groupe de l'epoque d'adhesion de E, livree le long du chemin de E.
+   pi2 off : E reutilise gn1 -> K4 expose ; pi2 on : cle de noeud fraiche -> K4 secret. *)
+query attacker(K4) phase 0.
+(* sanite : B connait K2 (son epoque) *)
+query attacker(K2) phase 0.
+(* vacuite : E installe K4 *)
+query event(InstallE(e4, K4)).
+
+let E =
+  in(c, m: bitstring);
+  let (=tJoin, =e4, gn: key, kr: key, K: key) = sdec(m, h(ctxE, nE)) in
+  event InstallE(e4, K).
+
+let RevealB = out(c, ctxB); out(c, gn1); out(c, kr2); out(c, K2).
+
+let KDC =
+  out(c, pk(skK));
+  (* e1 : C adhere sous n2 *)
+  out(c, senc((tJoin, e1, k2, kr1, K1), h(ctxC, nC)));
+  (* e2 : B adhere sous n1 (cle de noeud gn1, racine kr2, groupe K2) *)
+  out(c, senc((tJoin, e2, gn1, kr2, K2), h(ctxB, nB)));
+  out(c, sgn(senc((tRoot, kr2), k2)));
+  out(c, sgn(senc((tRekey, e2, K2), kr2)));
+  (* e3 : B part -> n1 vide ; racine kr3, groupe K3 *)
+  out(c, sgn(senc((tRoot, kr3), k2)));
+  out(c, sgn(senc((tRekey, e3, K3), kr3)));
+  (* e4 : E repeuple n1, pi2 = on : cle de noeud fraiche gn1e *)
+  out(c, senc((tJoin, e4, gn1e, kr4, K4), h(ctxE, nE)));
+  out(c, sgn(senc((tRoot, kr4), gn1e)));
+  out(c, sgn(senc((tRoot, kr4), k2)));
+  out(c, sgn(senc((tRekey, e4, K4), kr4))).
+
+process KDC | E | RevealB

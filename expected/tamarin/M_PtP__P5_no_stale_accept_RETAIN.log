@@ -1,0 +1,14 @@
+maude tool: 'maude'
+ checking version: 3.4. OK.
+ checking installation: OK.
+[Theory M_PtP] Theory loaded
+[Theory M_PtP] Theory translated
+[Theory M_PtP] Derivation checks started
+[Theory M_PtP] Derivation checks ended
+[Theory M_PtP] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done
+[Saturating Sources] Done
+# model=M_PtP.spthy variant=P5_no_stale_accept_RETAIN flags=--prove=P5_no_stale_accept -D=RETAIN mem=8g timeout_s=600 start=2026-12-22T00:35:38Z end=2026-12-22T00:45:41Z rc=124
+# model_sha256=d406958c10e6e4e9ea0862096e900047a829a07e9f843a1d02edb8c9320ecbb2
+# tool=tamarin-prover 1.10.0 (docker lmandrelli/tamarin-prover:1.10.0)

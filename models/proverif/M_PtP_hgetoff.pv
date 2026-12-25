@@ -1,0 +1,62 @@
+
+free c: channel.
+type key.  type skey.  type pkey.
+fun senc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; sdec(senc(m, k), k) = m.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+fun h(key, bitstring): key.            (* clé de réponse liée à la requête (OSCORE) *)
+const tJoin, tNode, tRoot, tRekey: bitstring.
+free e1, e2, e3, e4, e5: bitstring.    (* numéros d'époque, publics *)
+
+(* M-PtP, RFC 9594 §6.1 + Group OSCORE profile : associations bilatérales statiques ctxA, ctxB.
+   Scénario : A adhère (e1) ; B adhère (e2, remise à A) ; B part (e3 à A) ; renouvellement (e4 à A).
+   Compromissions : état de B après son départ (ctxB, K2) en phase 0 ;
+   état de A (ctxA, K4) en phase 1, après que A a effacé K1..K3 (P2-Past). *)
+free K1, K2, K3, K4: key [private].
+free ctxA, ctxB: key [private].
+free nA, nB: bitstring.                (* nonces de requête, publics *)
+event InstallA(bitstring, key).
+event InstallB(bitstring, key).
+
+(* P2-BS : B n'a jamais été membre de e1 ; P2-FS : B parti avant e3, e4.  Attendu : secrets. *)
+query attacker(K1) phase 0.
+query attacker(K3) phase 0.
+query attacker(K4) phase 0.
+(* sanité : K2 est légitimement connu via l'état de B *)
+query attacker(K2) phase 0.
+(* P2-Past : après effacement par A, la capture de A rend-elle K1, K2, K3 ? Attendu : oui (contexte statique). *)
+query attacker(K1) phase 1.
+query attacker(K2) phase 1.
+query attacker(K3) phase 1.
+(* vacuité : A installe e4 *)
+query event(InstallA(e4, K4)).
+
+let A =
+  in(c, m: bitstring);
+  let (=tJoin, =e1, k1: key) = sdec(m, h(ctxA, nA)) in
+  event InstallA(e1, k1);
+  ! ( in(c, m2: bitstring);
+      let (=tRekey, e: bitstring, k: key) = sdec(m2, ctxA) in
+      event InstallA(e, k) ).
+
+let B =
+  in(c, m: bitstring);
+  let (=tJoin, =e2, k2: key) = sdec(m, h(ctxB, nB)) in
+  event InstallB(e2, k2).
+
+let KDC =
+  out(c, senc((tJoin, e1, K1), h(ctxA, nA)));
+  out(c, senc((tJoin, e2, K2), h(ctxB, nB)));
+  out(c, senc((tRekey, e2, K2), ctxA));
+  (* départ de B *)
+  out(c, senc((tRekey, e3, K3), ctxA));
+  out(c, senc((tRekey, e3, K3), ctxB));   (* H-GET off : rattrapage servi sans contrôle d'appartenance *)
+  (* renouvellement périodique *)
+  out(c, senc((tRekey, e4, K4), ctxA)).
+
+let RevealB = out(c, ctxB); out(c, K2).
+let RevealA = phase 1; out(c, ctxA); out(c, K4).
+
+process KDC | A | B | RevealB | RevealA

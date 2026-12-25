@@ -1,0 +1,455 @@
+/*
+  M-PtP : rekeying "Point-to-Point" de RFC 9594 §6.1, profil Group OSCORE
+  (draft-ietf-ace-key-groupcomm-oscore §7, §11), association bilatérale = contexte
+  OSCORE dérivé de la clé PoP du jeton et de deux nonces publics (RFC 9203 §3, §4.1, §4.3).
+  Tamarin 1.10.0.  Appelé par run.sh ; correspondance texte -> règle dans README.md.
+
+  Encodage de l'état :
+  - Époques = noms frais opaques ; l'ORDRE des numéros de version est représenté par l'ordre
+    des instants d'installation au KDC (InstallKDC), ce qui est exactement ce que garantissent
+    RFC 9594 §6 (« MUST increment ») et draft §7.  Un numéro jamais installé par le KDC peut
+    être injecté par l'adversaire (cf. restriction pi1).  Aucune arithmétique sur les numéros.
+  - Appartenance, validité du jeton et époque courante = restrictions sur les actions
+    (Join/Gone, TokForgotten, InstallKDC), pas des faits linéaires consommés et réémis.
+    Les deux encodages précédents (faits linéaires KDCState/KDCMem/Tok ; puis chaîne S(e))
+    ne terminaient sur aucun lemme (README).
+  - Portée de ce fichier : P1, P4', P-Rejoin, vacuités et lemmes auxiliaires.  La famille P2
+    (secret des époques) et les calibrations H7/H8 sont vérifiées par scénarios ProVerif
+    (../proverif) ; les énoncés P2_*, P3 et P5 restent ici pour mémoire : ils ne terminent pas
+    dans le budget (RESULTATS.md).
+
+  Paramètres (préprocesseur, -D=FLAG) :
+    TOK_FORGET_LEAVE : au départ volontaire, le KDC oublie le jeton (τ_leave ; défaut : conservé, RFC 9594 §5 silencieux, §4.8.3.1)
+    TOK_FORGET_EVICT : à l'éviction, le KDC oublie le jeton (τ_evict ; défaut : conservé, §5 cas 2)
+    HGET_OFF         : rattrapage servi sans contrôle d'appartenance (calibration H7 ; §4.3.2 impose le contrôle)
+    RETAIN           : les membres acceptent encore le trafic d'une époque dépassée (calibration H8 ; §6.3)
+    PI1_OFF          : le membre n'exige pas un numéro strictement supérieur (calibration ; draft §11.2 MUST)
+    AUTHZ_REVOKED    : au départ/éviction, le KDC révoque toute autorisation antérieure du client (α) : seul un jeton
+                       émis après le départ est accepté ensuite (RFC 9594 §5 ne l'impose pas ; §4.8.3.1 et §5 cas 2 laissent le jeton valide)
+  Le paramètre δ_ctx du tour 3 est supprimé (C-38) : un détenteur de la clé PoP re-dérive un contexte (RFC 9203 §4.1).
+
+  Frontière d'adversaire (C-39) : StateReveal(c) livre tout ce que l'appareil détient
+  (clé de groupe courante, clé PoP = Master Secret, jeton, clé privée d'authentification,
+  donc la PoP evidence de RFC 9594 §4.3.1 est dérivable).  LTKReveal(c) livre la
+  crédentielle auprès de l'AS (obtention de nouveaux jetons).
+*/
+theory M_PtP
+begin
+
+builtins: symmetric-encryption, hashing
+
+/* ---------- Infrastructure ---------- */
+
+rule KDC_init:
+    [ Fr(~e0), Fr(~K0) ]
+  --[ Init(), InstallKDC(~e0, ~K0) ]->
+    [ !Epoch(~e0, ~K0) ]
+
+restriction init_once:
+  "All #i #j. Init()@i & Init()@j ==> #i = #j"
+
+rule Client_register:
+    [ Fr(~ltk) ]
+  --[ Registered($C) ]->
+    [ !LTK($C, ~ltk) ]
+
+// L'AS honnête émet un jeton lié à une clé PoP ; le jeton est posté au KDC (!Tok,
+// RFC 9594 §4.3.1 ; RFC 9203 §3 : la clé PoP est le Master Secret OSCORE).
+rule AS_issue:
+    [ !LTK($C, ltk), Fr(~pop) ]
+  --[ TokenIssued($C), Issued($C, ~pop), PoPOf($C, ~pop) ]->
+    [ !PoP($C, ~pop), !Tok($C, ~pop) ]
+
+// Détenteur de la crédentielle long terme : obtient un jeton au nom de C.
+rule AS_issue_adv:
+    [ !LTK($C, ltk), In(ltk), Fr(~pop) ]
+  --[ TokenIssued($C), Issued($C, ~pop) ]->
+    [ Out(~pop), !Tok($C, ~pop) ]
+
+/* ---------- Contexte OSCORE (RFC 9203 §4.1, §4.3) : ctx = h(pop, N1, N2), nonces publics ---------- */
+
+rule Client_derive_ctx:
+    [ !PoP($C, pop), Fr(~n1), Fr(~n2) ]
+  --[ DeriveCtx($C, pop, h(<pop, ~n1, ~n2>)) ]->
+    [ Out(<~n1, ~n2>), !CCtx($C, pop, h(<pop, ~n1, ~n2>)) ]
+
+// Re-POST du jeton : « Reposting the same access token will result in deriving a new
+// OSCORE security context » (RFC 9203 §4.1) ; refusé si le KDC a oublié le jeton.
+rule KDC_derive_ctx:
+    [ !Tok($C, pop), In(<n1, n2>) ]
+  --[ TokUsed($C, pop) ]->
+    [ !KCtx($C, pop, h(<pop, n1, n2>)) ]
+
+// Règle factice pour que l'action TokForgotten existe dans toutes les variantes
+// (contrôle de bonne formation) ; la restriction `never` l'interdit dans toute trace.
+rule TokForgotten_never:
+    [ Fr(~x) ]
+  --[ TokForgotten('never', ~x), Never() ]->
+    [ ]
+
+restriction never:
+  "All #i. Never()@i ==> F"
+
+restriction token_not_forgotten:
+  "All c pop #i. TokUsed(c, pop)@i ==> not(Ex #x. TokForgotten(c, pop)@x & x < i)"
+
+#ifdef AUTHZ_REVOKED
+// α = revoked : après un départ ou une éviction, un jeton n'est utilisable que s'il a été émis après.
+restriction authz_revoked:
+  "All c pop #i #x. TokUsed(c, pop)@i & Gone(c)@x & x < i ==> Ex #t. Issued(c, pop)@t & x < t"
+#endif
+
+/* ---------- Adhésion (RFC 9594 §4.3.1 ; renouvellement à l'adhésion, §10.2) ---------- */
+
+rule Client_join_req:
+    [ !CCtx($C, pop, ctx), Fr(~n) ]
+  --[ HonestReq($C, ~n), CtxAt($C, ctx) ]->
+    [ Out(senc(<'join', ~n>, ctx)), CJoining($C, ctx, ~n) ]
+
+// Requête acceptée (preuve de possession = message sous un contexte dérivé d'un jeton
+// stocké et non oublié) ; nouvelle époque installée et remise au nouveau membre.
+// La réponse est liée à la requête par sa protection (OSCORE : nonce AEAD dérivé du
+// Partial IV de la requête), modélisée par la clé h(<ctx, n>) ; rien n'est renvoyé en écho.
+// Join et InstallKDC sont au même instant : Member est défini avec « adhésion ≤ installation ».
+rule KDC_join:
+    [ !KCtx($C, pop, ctx), In(senc(<'join', n>, ctx)), Fr(~e2), Fr(~K2) ]
+  --[ Join($C, n), TokUsed($C, pop), InstallKDC(~e2, ~K2) ]->
+    [ !Epoch(~e2, ~K2), !KDCMem($C, ctx), Out(senc(<'joinresp', ~e2, ~K2>, h(<ctx, n>))) ]
+
+// Anti-rejeu OSCORE : une requête n'est acceptée qu'une fois.
+restriction join_nonce_once:
+  "All c n #i #j. Join(c, n)@i & Join(c, n)@j ==> #i = #j"
+
+rule Client_join_resp:
+    [ CJoining($C, ctx, n), !CCtx($C, pop, ctx), In(senc(<'joinresp', e, K>, h(<ctx, n>))) ]
+  --[ Install($C, e, K), RespIn($C, e, K), Holds($C, e, K), MemAt($C, ctx) ]->
+    [ Mem($C, e, K, ctx) ]
+
+/* ---------- Renouvellement et remise point à point (§6.1 ; draft §11) ---------- */
+
+rule KDC_rekey:
+    [ Fr(~e2), Fr(~K2) ]
+  --[ InstallKDC(~e2, ~K2) ]->
+    [ !Epoch(~e2, ~K2) ]
+
+// Remise d'une époque à un membre courant (push ou GET ; §4.3.2 : contrôle d'appartenance).
+rule KDC_deliver:
+    [ !KDCMem($C, ctx), !Epoch(e, K) ]
+  --[ Deliver($C, e), CurrentEpoch(e) ]->
+    [ Out(senc(<'rekey', e, K>, ctx)) ]
+
+// Seule l'époque courante (dernière installée) est remise.
+restriction deliver_current:
+  "All e #i. CurrentEpoch(e)@i ==> Ex K #a. InstallKDC(e, K)@a & a < i
+     & not(Ex e2 K2 #b. InstallKDC(e2, K2)@b & a < b & b < i)"
+
+// Le destinataire est membre courant : adhésion antérieure, aucun départ/éviction depuis.
+restriction deliver_to_member:
+  "All c e #i. Deliver(c, e)@i ==> Ex n #j. Join(c, n)@j & j < i
+     & not(Ex #x. Gone(c)@x & j < x & x < i)"
+
+#ifdef HGET_OFF
+// Calibration H7 : rattrapage servi à tout détenteur d'un contexte, sans contrôle d'appartenance.
+rule KDC_deliver_nocheck:
+    [ !KCtx($C, pop, ctx), !Epoch(e, K) ]
+  --[ DeliverNoCheck($C, e), CurrentEpoch(e) ]->
+    [ Out(senc(<'rekey', e, K>, ctx)) ]
+#endif
+
+// Installation côté membre ; l'ancien matériel est effacé (draft §11.3).
+rule Client_install:
+    [ Mem($C, e, K, ctx), !CCtx($C, pop, ctx), In(senc(<'rekey', e2, K2>, ctx)) ]
+  --[ Install($C, e2, K2), RekeyIn($C, e2, K2), Holds($C, e2, K2), Accept(e, e2), Erased($C, e, K), MemAt($C, ctx) ]->
+    [ Mem($C, e2, K2, ctx) ]
+
+#ifdef PI1_OFF
+#else
+// π₁ (draft §11.2) : numéro strictement supérieur.  Les numéros étant représentés par
+// l'ordre d'installation au KDC : si les deux époques sont des époques du KDC, la nouvelle
+// a été installée après l'ancienne.  Un numéro jamais installé (injecté par l'adversaire,
+// « plus grand » par hypothèse défavorable) n'est pas contraint.
+restriction pi1_strictly_newer:
+  "All e e2 K K2 #i #a #b. Accept(e, e2)@i & InstallKDC(e, K)@a & InstallKDC(e2, K2)@b ==> a < b"
+#endif
+
+/* ---------- Départ et éviction (RFC 9594 §5) ---------- */
+
+// Le partant / l'évincé a adhéré (prémisse !KDCMem) ; un second Gone sans réadhésion est un
+// renouvellement sans effet sur les propriétés (pas de restriction : la forme imbriquée est intraitable).
+
+// Départ volontaire (§5 cas 1) : retrait + renouvellement au même instant
+// (le partant n'est pas membre de la nouvelle époque).  Rien n'est dit du jeton.
+#ifdef TOK_FORGET_LEAVE
+rule KDC_leave:
+    [ !KDCMem($C, ctx), !KCtx($C, pop, ctx), Fr(~e2), Fr(~K2) ]
+  --[ Leave($C), Gone($C), TokForgotten($C, pop), InstallKDC(~e2, ~K2) ]->
+    [ !Epoch(~e2, ~K2) ]
+#else
+rule KDC_leave:
+    [ !KDCMem($C, ctx), Fr(~e2), Fr(~K2) ]
+  --[ Leave($C), Gone($C), InstallKDC(~e2, ~K2) ]->
+    [ !Epoch(~e2, ~K2) ]
+#endif
+
+// Éviction (§5 cas 2 : compromission suspectée ; crédentielle supprimée, jeton non invalidé).
+#ifdef TOK_FORGET_EVICT
+rule KDC_evict:
+    [ !KDCMem($C, ctx), !KCtx($C, pop, ctx), Fr(~e2), Fr(~K2) ]
+  --[ Evict($C), Gone($C), TokForgotten($C, pop), InstallKDC(~e2, ~K2) ]->
+    [ !Epoch(~e2, ~K2) ]
+#else
+rule KDC_evict:
+    [ !KDCMem($C, ctx), Fr(~e2), Fr(~K2) ]
+  --[ Evict($C), Gone($C), InstallKDC(~e2, ~K2) ]->
+    [ !Epoch(~e2, ~K2) ]
+#endif
+
+/* ---------- Trafic protégé par la clé de groupe (H8 / §6.3) ---------- */
+
+rule Member_send:
+    [ Mem($C, e, K, ctx), !CCtx($C, pop, ctx) ]
+  --[ Sent($C, e), Holds($C, e, K), MemAt($C, ctx) ]->
+    [ Mem($C, e, K, ctx), Out(senc(<'data', $C>, K)) ]
+
+rule Member_recv:
+    [ Mem($R, e, K, ctx), !CCtx($R, pop, ctx), In(senc(<'data', s>, K)) ]
+  --[ Accepted($R, s, e), Holds($R, e, K), MemAt($R, ctx) ]->
+    [ Mem($R, e, K, ctx) ]
+
+#ifdef RETAIN
+rule Member_keep_old:
+    [ Mem($C, e, K, ctx), !CCtx($C, pop, ctx) ]
+  --[ Kept($C, e), Holds($C, e, K), MemAt($C, ctx) ]->
+    [ Mem($C, e, K, ctx), !OldKey($C, e, K) ]
+
+rule Member_recv_old:
+    [ !OldKey($R, e, K), In(senc(<'data', s>, K)) ]
+  --[ Accepted($R, s, e) ]->
+    [ ]
+#endif
+
+/* ---------- Adversaire (DEVELOPPEMENT §4) ---------- */
+
+// Capture de l'appareil (A2) : trois règles pour trois éléments détenus ; même pouvoir
+// qu'une seule règle, mais chaque secret a une source sans cycle pour la recherche.
+// La clé de groupe détenue n'est révélée que si elle vient du KDC : une clé forgée par
+// l'adversaire lui est déjà connue, sa révélation n'ajouterait rien (et désactiverait le typage).
+rule StateReveal_mem:
+    [ Mem($C, e, K, ctx), !CCtx($C, pop, ctx), !Epoch(e, K) ]
+  --[ StateReveal($C), Holds($C, e, K), MemAt($C, ctx) ]->
+    [ Mem($C, e, K, ctx), Out(K) ]
+
+rule StateReveal_ctx:
+    [ !CCtx($C, pop, ctx) ]
+  --[ StateReveal($C) ]->
+    [ Out(ctx) ]
+
+rule StateReveal_pop:
+    [ !PoP($C, pop) ]
+  --[ StateReveal($C) ]->
+    [ Out(pop) ]
+
+rule LTKReveal:
+    [ !LTK($C, ltk) ]
+  --[ LTKReveal($C) ]->
+    [ Out(ltk) ]
+
+rule RevealKDC:
+    [ !Epoch(e, K) ]
+  --[ RevealKDC() ]->
+    [ Out(K) ]
+
+/* ---------- Lemmes de sources (typage des entrées réémises ; prouvés en premier) ---------- */
+
+// Le matériel installé par un client vient du KDC ou était déjà connu de l'adversaire.
+lemma resp_sources [sources]:
+  "All C e K #i. RespIn(C, e, K)@i
+     ==> (Ex #j. InstallKDC(e, K)@j & j < i) | (Ex #j #k. KU(e)@j & KU(K)@k & j < i & k < i)"
+
+lemma rekey_sources [sources]:
+  "All C e K #i. RekeyIn(C, e, K)@i
+     ==> (Ex #j. InstallKDC(e, K)@j & j < i) | (Ex #j #k. KU(e)@j & KU(K)@k & j < i & k < i)"
+
+/* ---------- Lemmes auxiliaires (invariants d'origine et de secret, réutilisés) ---------- */
+
+lemma ctx_origin_req [reuse]:
+  "All C ctx #i. CtxAt(C, ctx)@i ==> Ex pop #j. DeriveCtx(C, pop, ctx)@j & j < i"
+
+// La clé PoP d'un client honnête (AS honnête) reste secrète sauf capture de l'appareil.
+lemma pop_secret [reuse]:
+  "All C pop #i #j. PoPOf(C, pop)@i & K(pop)@j ==> Ex #t. StateReveal(C)@t"
+
+// Un contexte dérivé par C n'est connu de l'adversaire que si C est capturé.
+lemma ctx_secret [reuse]:
+  "All C pop ctx #i #j. DeriveCtx(C, pop, ctx)@i & K(ctx)@j ==> Ex #t. StateReveal(C)@t"
+
+// Toute clé détenue par un membre a été installée par lui (induction le long de l'état Mem).
+lemma holds_from_install [use_induction]:
+  "All C e K #i. Holds(C, e, K)@i ==> Ex #j. Install(C, e, K)@j & not(i < j)"
+
+// Monde honnête : aucune clé du KDC n'est connue de l'adversaire.
+lemma key_secret_honest:
+  "All e K #i #j. InstallKDC(e, K)@i & K(K)@j
+     & not(Ex c #t. StateReveal(c)@t) & not(Ex c #t. LTKReveal(c)@t) & not(Ex #k. RevealKDC()@k) ==> F"
+
+/* ---------- Vacuité (exists-trace) ----------
+   Chaque témoin exclut explicitement les comportements inutiles à ce témoin (aucune révélation,
+   aucun trafic, aucune installation superflue) : ces négations élaguent les sources à la
+   recherche et n'enlèvent rien à la signification du témoin (atteignabilité en exécution honnête). */
+
+lemma Z_join: exists-trace
+  "Ex a n e K #j #d. Join(a, n)@j & Install(a, e, K)@d
+     & not(Ex e0 e1 #k. Accept(e0, e1)@k) & not(Ex c e0 #k. Sent(c, e0)@k)
+     & not(Ex c #t. StateReveal(c)@t) & not(Ex c #t. LTKReveal(c)@t) & not(Ex #r. RevealKDC()@r)"
+
+lemma V1_join_leave_install: exists-trace
+  "Ex a b n1 n2 e K #j1 #j2 #x #i #d.
+     Join(a, n1)@j1 & Join(b, n2)@j2 & Leave(b)@x & InstallKDC(e, K)@i & Install(a, e, K)@d
+     & j1 < j2 & j2 < x & #x = #i & i < d & not(a = b)
+     & (All e0 e1 #k. Accept(e0, e1)@k ==> #k = #d) & not(Ex c e0 #k. Sent(c, e0)@k)
+     & not(Ex #r. RevealKDC()@r) & not(Ex c #t. StateReveal(c)@t) & not(Ex c #t. LTKReveal(c)@t)"
+
+lemma V3_leave_rejoin: exists-trace
+  "Ex a n1 n2 #j1 #x #j2. Join(a, n1)@j1 & Leave(a)@x & Join(a, n2)@j2 & j1 < x & x < j2
+     & not(Ex e0 e1 #k. Accept(e0, e1)@k) & not(Ex c e0 #k. Sent(c, e0)@k)
+     & not(Ex c #t. StateReveal(c)@t) & not(Ex c #t. LTKReveal(c)@t) & not(Ex #r. RevealKDC()@r)"
+
+lemma V5_catchup: exists-trace
+  "Ex a n e K e2 K2 #j #i1 #i2 #d. Join(a, n)@j & InstallKDC(e, K)@i1 & InstallKDC(e2, K2)@i2 & Install(a, e2, K2)@d
+     & j < i1 & i1 < i2 & i2 < d & not(Ex #d0. Install(a, e, K)@d0)
+     & (All e0 e1 #k. Accept(e0, e1)@k ==> #k = #d) & not(Ex c e0 #k. Sent(c, e0)@k)
+     & not(Ex #r. RevealKDC()@r) & not(Ex c #t. StateReveal(c)@t) & not(Ex c #t. LTKReveal(c)@t)"
+
+lemma V8_past_premises: exists-trace
+  "Ex c e K #i #z #t. InstallKDC(e, K)@i & Erased(c, e, K)@z & StateReveal(c)@t & z < t
+     & (All e0 e1 #k. Accept(e0, e1)@k ==> #k = #z) & (All c2 #t2. StateReveal(c2)@t2 ==> #t2 = #t)
+     & (All c2 n #k. Join(c2, n)@k ==> c2 = c) & not(Ex c2 #k. Gone(c2)@k)
+     & not(Ex c2 e0 #k. Sent(c2, e0)@k) & not(Ex c2 #u. LTKReveal(c2)@u) & not(Ex #r. RevealKDC()@r)"
+
+// V9 / V10 (C-64) : les prémisses de P_Rejoin / P4p_adv sont satisfiables par une
+// réadhésion honnête : départ (resp. éviction), capture, nouveau jeton émis après la capture,
+// requête honnête, adhésion acceptée.  À exécuter sous AUTHZ_REVOKED (le nouveau jeton est le seul utilisable).
+lemma V9_leave_capture_rejoin: exists-trace
+  "Ex c n1 n2 pop #j1 #x #t #s #h #j2.
+     Join(c, n1)@j1 & Leave(c)@x & StateReveal(c)@t & Issued(c, pop)@s & HonestReq(c, n2)@h & Join(c, n2)@j2
+     & j1 < x & x < t & t < s & s < h & h < j2
+     & not(Ex c2 #t2. StateReveal(c2)@t2 & not(#t2 = #t))
+     & not(Ex e0 e1 #k. Accept(e0, e1)@k) & not(Ex c2 e0 #k. Sent(c2, e0)@k)
+     & not(Ex c2 #u. LTKReveal(c2)@u) & not(Ex #r. RevealKDC()@r)"
+
+lemma V10_evict_capture_rejoin: exists-trace
+  "Ex c n1 n2 pop #j1 #x #t #s #h #j2.
+     Join(c, n1)@j1 & Evict(c)@x & StateReveal(c)@t & Issued(c, pop)@s & HonestReq(c, n2)@h & Join(c, n2)@j2
+     & j1 < x & x < t & t < s & s < h & h < j2
+     & not(Ex c2 #t2. StateReveal(c2)@t2 & not(#t2 = #t))
+     & not(Ex e0 e1 #k. Accept(e0, e1)@k) & not(Ex c2 e0 #k. Sent(c2, e0)@k)
+     & not(Ex c2 #u. LTKReveal(c2)@u) & not(Ex #r. RevealKDC()@r)"
+
+// V11 (M2) : ordre naturel du cas 2 — capture de l'appareil D'ABORD, puis éviction pour
+// compromission suspectée, puis réadhésion ADVERSE (requête forgée sous le contexte capturé,
+// aucune HonestReq).  Satisfiable hors AUTHZ_REVOKED : à exécuter en configuration de base.
+// Exhibe l'ordre capture-d'abord laissé ouvert par l'énoncé de P4p_adv.
+lemma V11_capture_evict_rejoin: exists-trace
+  "Ex c n1 n2 #j1 #t #x #j2.
+     Join(c, n1)@j1 & StateReveal(c)@t & Evict(c)@x & Join(c, n2)@j2
+     & j1 < t & t < x & x < j2
+     & not(Ex #u. HonestReq(c, n2)@u)
+     & not(Ex c2 #t2. StateReveal(c2)@t2 & not(#t2 = #t))
+     & not(Ex e0 e1 #k. Accept(e0, e1)@k) & not(Ex c2 e0 #k. Sent(c2, e0)@k)
+     & not(Ex c2 #u. LTKReveal(c2)@u) & not(Ex #r. RevealKDC()@r)"
+
+lemma V_connectivity: exists-trace
+  "Ex e K #i #j. InstallKDC(e, K)@i & K(K)@j
+     & not(Ex e0 e1 #k. Accept(e0, e1)@k) & not(Ex c e0 #k. Sent(c, e0)@k)
+     & not(Ex c #t. StateReveal(c)@t) & not(Ex c #t. LTKReveal(c)@t)"
+
+/* ---------- Propriétés (DEVELOPPEMENT §5, tour 4) ----------
+   Member(c, e) pour InstallKDC(e,K)@i :
+     Ex n #jn. Join(c,n)@jn & not(i < jn) & not(Ex #x. Gone(c)@x & jn < x & not(i < x))
+   Honnête(c) : not(Ex #t. StateReveal(c)@t) & not(Ex #t. LTKReveal(c)@t)                    */
+
+// P1 : un membre non compromis n'installe que du matériel installé au KDC.
+lemma P1_auth [reuse]:
+  "All c e K #i. Install(c, e, K)@i
+     & not(Ex #t. StateReveal(c)@t) & not(Ex #t. LTKReveal(c)@t)
+     ==> (Ex #j. InstallKDC(e, K)@j & j < i) | (Ex #k. RevealKDC()@k)"
+
+lemma P1_agree:
+  "All c c2 e K K2 #i #j. Install(c, e, K)@i & Install(c2, e, K2)@j
+     & not(Ex #t. StateReveal(c)@t) & not(Ex #t. LTKReveal(c)@t)
+     & not(Ex #t. StateReveal(c2)@t) & not(Ex #t. LTKReveal(c2)@t)
+     ==> K = K2 | (Ex #k. RevealKDC()@k)"
+
+lemma P2_secret [use_induction]:
+  "All e K #i #j. InstallKDC(e, K)@i & K(K)@j
+     ==> (Ex #k. RevealKDC()@k)
+       | (Ex c n #jn #t. StateReveal(c)@t
+            & Join(c, n)@jn & not(i < jn) & not(Ex #x. Gone(c)@x & jn < x & not(i < x)))
+       | (Ex c n #jn #t. LTKReveal(c)@t
+            & Join(c, n)@jn & not(i < jn) & not(Ex #x. Gone(c)@x & jn < x & not(i < x)))"
+
+// P2-BS : adhérent jamais membre avant e, seul compromis.
+lemma P2_BS:
+  "All c e K n #i #j #y #t. InstallKDC(e, K)@i & Join(c, n)@y & i < y & StateReveal(c)@t & K(K)@j
+     & not(Ex n0 #y0. Join(c, n0)@y0 & not(i < y0))
+     ==> (Ex c2 #t2. StateReveal(c2)@t2 & not(c2 = c))
+       | (Ex c2 #t2. LTKReveal(c2)@t2)
+       | (Ex #k. RevealKDC()@k)"
+
+// P2-FS : partant ou évincé, jamais réadmis, seul compromis.
+lemma P2_FS:
+  "All c e K #i #j #x #t. InstallKDC(e, K)@i & Gone(c)@x & not(i < x) & StateReveal(c)@t & K(K)@j
+     & not(Ex n #y. Join(c, n)@y & x < y)
+     ==> (Ex c2 #t2. StateReveal(c2)@t2 & not(c2 = c))
+       | (Ex c2 #t2. LTKReveal(c2)@t2)
+       | (Ex #k. RevealKDC()@k)"
+
+// P2-Past : toute capture de c est postérieure à l'effacement de K_e ; c seul compromis (C-41).
+lemma P2_Past:
+  "All c e K #i #j #z. InstallKDC(e, K)@i & Erased(c, e, K)@z & K(K)@j
+     & (Ex #t. StateReveal(c)@t)
+     & (All #t. StateReveal(c)@t ==> z < t)
+     ==> (Ex c2 #t2. StateReveal(c2)@t2 & not(c2 = c))
+       | (Ex c2 #t2. LTKReveal(c2)@t2)
+       | (Ex #k. RevealKDC()@k)"
+
+// P3 : chez un membre non compromis, les époques installées suivent l'ordre du KDC.
+lemma P3_order:
+  "All c e e2 K K2 #i #j. Install(c, e, K)@i & Install(c, e2, K2)@j & i < j
+     & not(Ex #t. StateReveal(c)@t) & not(Ex #t. LTKReveal(c)@t) & not(Ex #k. RevealKDC()@k)
+     ==> (e = e2 & K = K2) | (Ex #a #b. InstallKDC(e, K)@a & InstallKDC(e2, K2)@b & a < b)"
+
+lemma P4p_evict:
+  "All c n #x #y. Evict(c)@x & Join(c, n)@y & x < y ==> Ex #t. TokenIssued(c)@t & x < t & t < y"
+
+// P4'-adv : témoin adverse de l'éviction (C-51, C-63). Une éviction pour compromission
+// suspectée et une capture effective de l'appareil (avant ou après l'éviction : aucun ordre
+// imposé entre x et t), puis toute adhésion acceptée au nom de c après les deux provient
+// d'une requête honnête de c (même forme d'accord que P-Rejoin, même hypothèse sur
+// l'ordre capture / ré-autorisation).
+lemma P4p_adv:
+  "All c n #x #t #y. Evict(c)@x & StateReveal(c)@t & x < y & Join(c, n)@y & t < y
+     & not(Ex #u. LTKReveal(c)@u)
+     & (All pop #s #t2. Issued(c, pop)@s & x < s & StateReveal(c)@t2 ==> t2 < s)
+     ==> Ex #u. HonestReq(c, n)@u & u < y"
+
+// P-Rejoin : après un départ volontaire puis une capture de l'appareil, toute adhésion acceptée
+// au nom de c provient d'une requête honnête de c (C-42).  Hypothèses : crédentielle AS non
+// révélée ; toute capture de c précède l'émission de tout jeton délivré à c après son départ
+// (un adversaire qui capture l'appareil après une ré-autorisation détient ses secrets courants :
+// aucun mécanisme ne l'empêche d'adhérer, cette trace a été observée et exclue de l'énoncé).
+lemma P_Rejoin:
+  "All c n #x #t #y. Leave(c)@x & StateReveal(c)@t & x < t & Join(c, n)@y & t < y
+     & not(Ex #u. LTKReveal(c)@u)
+     & (All pop #s #t2. Issued(c, pop)@s & x < s & StateReveal(c)@t2 ==> t2 < s)
+     ==> Ex #u. HonestReq(c, n)@u & u < y"
+
+// P5 : chez un membre non compromis, tout ce qui a été installé avant une acceptation est une
+// époque antérieure (ou égale) à celle acceptée : aucune acceptation sous une époque dépassée
+// (RFC 9594 §6.3 ; H8).
+lemma P5_no_stale_accept:
+  "All r s e e2 K2 #i #w. Accepted(r, s, e)@i & Install(r, e2, K2)@w & w < i
+     & not(Ex #t. StateReveal(r)@t) & not(Ex #t. LTKReveal(r)@t) & not(Ex #k. RevealKDC()@k)
+     ==> e = e2 | (Ex K #a #b. InstallKDC(e2, K2)@a & InstallKDC(e, K)@b & a < b)"
+
+end

@@ -1,0 +1,33 @@
+# One-command reproduction of the mechanized analysis. Host requirements: Docker + the
+# Compose plugin only. All tools run inside pinned public images; nothing is installed
+# on the host. See README.md and scripts/reproduce.sh.
+services:
+  proverif:
+    image: koenyskout/proverif:version2.05
+    volumes:
+      - ./:/w
+    working_dir: /w/models/proverif
+    mem_limit: ${PROVERIF_MEM:-4g}
+    environment:
+      - TMO=${TMO_PV:-600}
+    entrypoint: ["/bin/sh", "/w/scripts/proverif_batch.sh"]
+
+  tamarin:
+    image: lmandrelli/tamarin-prover:1.10.0
+    volumes:
+      - ./:/w
+    working_dir: /w/models/tamarin
+    mem_limit: ${TAMARIN_MEM:-12g}
+    environment:
+      - TMO=${TMO_TAM:-1800}
+      - HEAVY=${HEAVY:-0}
+    entrypoint: ["/bin/sh", "/w/scripts/tamarin_batch.sh"]
+
+  verify:
+    image: python:3.12-slim
+    volumes:
+      - ./:/w
+    working_dir: /w
+    environment:
+      - VERIFY_PARTIAL=${VERIFY_PARTIAL:-0}
+    entrypoint: ["python3", "/w/scripts/verify.py"]

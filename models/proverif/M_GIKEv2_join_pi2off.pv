@@ -1,0 +1,89 @@
+
+free c: channel.
+type key.  type skey.  type pkey.
+fun senc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; sdec(senc(m, k), k) = m.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+fun h(key, bitstring): key.            (* clé de réponse liée à la requête (OSCORE) *)
+const tJoin, tNode, tRoot, tRekey: bitstring.
+free e1, e2, e3, e4, e5: bitstring.    (* numéros d'époque, publics *)
+
+(* M-GIKEv2, RFC 9838 annexe A, arbre complet de la Fig. 22 : A(7), B(8) sous 3 ; C(9), D(10) sous 4 ; 3, 4 sous 1 ;
+   E(11), F(12) sous 5 ; G(13), H(14) sous 6 ; 5, 6 sous 2 ; racine = Rekey SA (K_sa).
+   Inscription (GSA_AUTH, Fig. 23) : clés du chemin + K_sa + TEK sous la clé de l'IKE SA (fraîche, PFS ; fermée ensuite).
+   GSA_REKEY : sous une clé de noeud ou sous GSK_w = w(K_sa) (§3.1.1, §3.4), signé (gamma = sig).
+   Scénario : e1 création, inscription de A, B, C, E, F, G, H ; e2 rekey simple (A.3, Fig. 25) ; e3 exclusion de F
+   (A.4, Fig. 27 : 1{K_sa3}, 15{K_sa3}, 6{15}, 16{15}, 11{16}), TEK3 dans un second message, sous w(Ksa3) (mu = 2) ;
+   e4 adhésion tardive de D (feuille 10 sous 4), rho_rk = on, pi2-G = off : D reçoit les clés 1, 4 existantes (lecture de A.2 : le texte ne décrit que l'inscription initiale).
+   Variante : join_pi2off. *)
+free Ksa1, Ksa2, Ksa3, Ksa4, TEK1, TEK2, TEK3, TEK4: key [private].
+free k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, k13, k14, k15, k16, k17, k1n, k4n: key [private].
+free kA, kB, kC, kD, kE, kF, kG, kH: key [private].   (* clés des IKE SA d'inscription *)
+free skG, skF: skey [private].
+const tReg, tSA, tTEK, cW, idF: bitstring.
+letfun w(ks: key) = h(ks, cW).            (* GSK_w de la Rekey SA, dérivé de KEYMAT *)
+letfun sgn(m: bitstring) = (m, sign(m, skG)).
+free stN, stR, stS: channel [private].    (* état de A : clé de noeud, clé de chemin, K_sa courante *)
+event InstallA(bitstring, key).
+event InstallD(bitstring, key).
+event SendG(bitstring, key).
+
+(* P2-BS (H4) : D adhère en e4 ; obtient-il TEK3 (époque d'exclusion, antérieure à son adhésion) ?
+   attendu : exposé si pi2-G = off (clés 1, 4 existantes), secret si pi2-G = on *)
+query attacker(TEK3) phase 0.
+query attacker(Ksa3) phase 0.
+(* époques livrées par IKE SA ou sous w(Ksa1) : attendu secret *)
+query attacker(TEK1) phase 0.
+query attacker(TEK2) phase 0.
+(* sanité *)
+query attacker(TEK4) phase 0.
+query event(InstallD(e4, TEK4)).
+query event(InstallA(e4, TEK4)).
+
+let A =
+  in(c, m: bitstring);
+  let (=tReg, =e1, kl: key, kn: key, kr: key, ksa: key, tek: key) = sdec(m, kA) in
+  event InstallA(e1, tek);
+  ( out(stN, kn) | out(stR, kr) | out(stS, ksa)
+  | ! ( in(stN, kn1: key); in(c, (m1: bitstring, s_m1: bitstring)); if checksign(s_m1, pk(skG)) = m1 then
+        let (=tNode, krx: key) = sdec(m1, kn1) in ( out(stN, kn1) | out(stR, krx) ) )
+  | ! ( in(stR, kr1: key); in(c, (m2: bitstring, s_m2: bitstring)); if checksign(s_m2, pk(skG)) = m2 then
+        let (=tSA, e: bitstring, ksx: key) = sdec(m2, kr1) in ( out(stR, kr1) | out(stS, ksx) ) )
+  | ! ( in(stS, ks1: key); in(c, (m3: bitstring, s_m3: bitstring)); if checksign(s_m3, pk(skG)) = m3 then
+        let (=tTEK, e: bitstring, t: key) = sdec(m3, w(ks1)) in event InstallA(e, t); out(stS, ks1) )
+  | ! ( in(stS, ks1: key); in(c, (m4: bitstring, s_m4: bitstring)); if checksign(s_m4, pk(skG)) = m4 then
+        let (=tRekey, e: bitstring, ksx: key, t: key) = sdec(m4, w(ks1)) in event InstallA(e, t); ( out(stS, ks1) | out(stS, ksx) ) ) ).
+
+let D =
+  in(c, m: bitstring);
+  let (=tReg, =e4, kl: key, kn: key, kr: key, ksa: key, tek: key) = sdec(m, kD) in
+  event InstallD(e4, tek).
+
+let GCKS =
+  out(c, pk(skG)); out(c, pk(skF));
+  (* e1 : création ; inscriptions (A.2, Fig. 23-24) *)
+  event SendG(e1, TEK1);
+  out(c, senc((tReg, e1, k7, k3, k1, Ksa1, TEK1), kA));
+  out(c, senc((tReg, e1, k8, k3, k1, Ksa1, TEK1), kB));
+  out(c, senc((tReg, e1, k9, k4, k1, Ksa1, TEK1), kC));
+  out(c, senc((tReg, e1, k11, k5, k2, Ksa1, TEK1), kE));
+  out(c, senc((tReg, e1, k12, k5, k2, Ksa1, TEK1), kF));
+  out(c, senc((tReg, e1, k13, k6, k2, Ksa1, TEK1), kG));
+  out(c, senc((tReg, e1, k14, k6, k2, Ksa1, TEK1), kH));
+  (* e2 : rekey simple (A.3) *)
+  event SendG(e2, TEK2); out(c, sgn(senc((tRekey, e2, Ksa2, TEK2), w(Ksa1))));
+  (* e3 : exclusion de F (A.4, Fig. 27) *)
+  out(c, sgn(senc((tSA, e3, Ksa3), k1)));
+  out(c, sgn(senc((tSA, e3, Ksa3), k15)));
+  out(c, sgn(senc((tNode, k15), k6)));
+  out(c, sgn(senc((tNode, k15), k16)));
+  out(c, sgn(senc((tNode, k16), k11)));
+  event SendG(e3, TEK3); out(c, sgn(senc((tTEK, e3, TEK3), w(Ksa3))));
+  (* e4 : adhésion tardive de D *)
+  out(c, senc((tReg, e4, k10, k4, k1, Ksa4, TEK4), kD));
+  event SendG(e4, TEK4); out(c, sgn(senc((tRekey, e4, Ksa4, TEK4), w(Ksa3)))).
+
+let RevealD = out(c, k10); out(c, k4); out(c, k1); out(c, Ksa4); out(c, TEK4).
+process GCKS | A | D | RevealD

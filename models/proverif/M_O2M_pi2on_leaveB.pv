@@ -1,0 +1,90 @@
+
+free c: channel.
+type key.  type skey.  type pkey.
+fun senc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; sdec(senc(m, k), k) = m.
+fun pk(skey): pkey.
+fun sign(bitstring, skey): bitstring.
+reduc forall m: bitstring, k: skey; checksign(sign(m, k), pk(k)) = m.
+fun h(key, bitstring): key.            (* clé de réponse liée à la requête (OSCORE) *)
+const tJoin, tNode, tRoot, tRekey: bitstring.
+free e1, e2, e3, e4, e5: bitstring.    (* numéros d'époque, publics *)
+
+(* M-O2M, RFC 9594 §6.2 (LKH, RFC 2627) : feuilles A, B sous n1 ; C sous n2 ; racine.
+   Messages de renouvellement chiffrés sous une clé de noeud et contre-signés (RFC 9338 §3.3).
+   Scénario : A adhère (e1 : Join Response seule, aucun autre membre) ; B adhère (e2) ; C adhère (e3) ;
+   B part (e4) ; renouvellement (e5).  Variante : pi2 = on, révélation = leaveB. *)
+free K1, K2, K3, K4, K5: key [private].
+free ctxA, ctxB, ctxC: key [private].
+free k1, k2, kr, k1b, krb, k2c, krc, k1d, krd: key [private].
+free skK: skey [private].
+free nA, nB, nC: bitstring.
+letfun sgn(m: bitstring) = (m, sign(m, skK)).
+event InstallA(bitstring, key).
+event InstallC(bitstring, key).
+
+(* P2-FS : B parti avant e4, e5 : attendu secret *)
+query attacker(K4) phase 0.
+query attacker(K5) phase 0.
+(* K1 : jamais diffusé (Join Response de A seule) : attendu secret ; K3 : sanité (état de B) *)
+query attacker(K1) phase 0.
+query attacker(K3) phase 0.
+(* P2-Past : capture de A en phase 1 après effacement de K1..K4 *)
+query attacker(K1) phase 1.
+query attacker(K2) phase 1.
+query attacker(K4) phase 1.
+(* vacuité *)
+query event(InstallA(e5, K5)).
+query event(InstallC(e5, K5)).
+
+let Member(ctx: key, n: bitstring, pos: bitstring) =
+  in(c, m: bitstring);
+  let (=tJoin, e0: bitstring, kn0: key, kr0: key, K0: key) = sdec(m, h(ctx, n)) in
+  (* état mutable : une boucle par type de message ; ProVerif n'ordonne pas les installations *)
+  ! ( in(c, (m1: bitstring, s1: bitstring));
+      if checksign(s1, pk(skK)) = m1 then
+      let (=tNode, kn: key) = sdec(m1, ctx) in
+      ! ( in(c, (m2: bitstring, s2: bitstring));
+          if checksign(s2, pk(skK)) = m2 then
+          let (=tRoot, krx: key) = sdec(m2, kn) in
+          ! ( in(c, (m3: bitstring, s3: bitstring));
+              if checksign(s3, pk(skK)) = m3 then
+              let (=tRekey, e: bitstring, K: key) = sdec(m3, krx) in
+              if pos = tNode then event InstallA(e, K) else event InstallC(e, K) ) ) )
+  | ! ( in(c, (m2: bitstring, s2: bitstring));
+        if checksign(s2, pk(skK)) = m2 then
+        let (=tRoot, krx: key) = sdec(m2, kn0) in
+        ! ( in(c, (m3: bitstring, s3: bitstring));
+            if checksign(s3, pk(skK)) = m3 then
+            let (=tRekey, e: bitstring, K: key) = sdec(m3, krx) in
+            if pos = tNode then event InstallA(e, K) else event InstallC(e, K) ) )
+  | ! ( in(c, (m3: bitstring, s3: bitstring));
+        if checksign(s3, pk(skK)) = m3 then
+        let (=tRekey, e: bitstring, K: key) = sdec(m3, kr0) in
+        if pos = tNode then event InstallA(e, K) else event InstallC(e, K) ).
+
+let KDC =
+  out(c, pk(skK));
+  (* 1. A adhère : clés de chemin existantes, nouvelle clé de groupe ; aucun autre membre, aucune diffusion *)
+  out(c, senc((tJoin, e1, k1, kr, K1), h(ctxA, nA)));
+
+  (* 2. B adhère (soeur de A sous n1), pi2 = on : clés de chemin fraîches k1b, krb *)
+  out(c, senc((tJoin, e2, k1b, krb, K2), h(ctxB, nB)));
+  out(c, sgn(senc((tNode, k1b), ctxA)));
+  out(c, sgn(senc((tRoot, krb), k1b)));
+  out(c, sgn(senc((tRekey, e2, K2), krb)));
+  (* 3. C adhère (sous n2), pi2 = on : clés fraîches k2c, krc *)
+  out(c, senc((tJoin, e3, k2c, krc, K3), h(ctxC, nC)));
+  out(c, sgn(senc((tRoot, krc), k1b)));
+  out(c, sgn(senc((tRekey, e3, K3), krc)));
+  (* 4. départ de B : rollover du chemin de B (§6.2) *)
+  out(c, sgn(senc((tNode, k1d), ctxA)));
+  out(c, sgn(senc((tRoot, krd), k1d)));
+  out(c, sgn(senc((tRoot, krd), k2c)));
+  out(c, sgn(senc((tRekey, e4, K4), krd)));
+  (* 5. renouvellement périodique *)
+  out(c, sgn(senc((tRekey, e5, K5), krd))).
+
+let RevealB = out(c, ctxB); out(c, k1b); out(c, krc); out(c, K3).   (* état de B à son départ *)
+let RevealA = phase 1; out(c, ctxA); out(c, k1d); out(c, krd); out(c, K5).
+process KDC | Member(ctxA, nA, tNode) | Member(ctxC, nC, tRoot) | RevealB | RevealA

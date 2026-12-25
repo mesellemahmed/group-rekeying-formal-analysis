@@ -1,0 +1,1024 @@
+maude tool: 'maude'
+ checking version: 3.4. OK.
+ checking installation: OK.
+[Theory M_PtP] Theory loaded
+[Theory M_PtP] Theory translated
+[Theory M_PtP] Derivation checks started
+[Theory M_PtP] Derivation checks ended
+[Theory M_PtP] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done
+[Saturating Sources] Done
+theory M_PtP begin
+
+// Function signature and definition of the equational theory E
+
+functions: fst/1, h/1, pair/2, sdec/2, senc/2, snd/1
+equations:
+    fst(<x.1, x.2>) = x.1,
+    sdec(senc(x.1, x.2), x.2) = x.1,
+    snd(<x.1, x.2>) = x.2
+
+
+
+
+
+
+
+
+
+rule (modulo E) KDC_init:
+   [ Fr( ~e0 ), Fr( ~K0 ) ]
+  --[ Init( ), InstallKDC( ~e0, ~K0 ) ]->
+   [ !Epoch( ~e0, ~K0 ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction init_once:
+  "∀ #i #j. ((Init( ) @ #i) ∧ (Init( ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+rule (modulo E) Client_register:
+   [ Fr( ~ltk ) ] --[ Registered( $C ) ]-> [ !LTK( $C, ~ltk ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) AS_issue:
+   [ !LTK( $C, ltk ), Fr( ~pop ) ]
+  --[ TokenIssued( $C ), Issued( $C, ~pop ), PoPOf( $C, ~pop ) ]->
+   [ !PoP( $C, ~pop ), !Tok( $C, ~pop ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) AS_issue_adv:
+   [ !LTK( $C, ltk ), In( ltk ), Fr( ~pop ) ]
+  --[ TokenIssued( $C ), Issued( $C, ~pop ) ]->
+   [ Out( ~pop ), !Tok( $C, ~pop ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Client_derive_ctx:
+   [ !PoP( $C, pop ), Fr( ~n1 ), Fr( ~n2 ) ]
+  --[ DeriveCtx( $C, pop, h(<pop, ~n1, ~n2>) ) ]->
+   [ Out( <~n1, ~n2> ), !CCtx( $C, pop, h(<pop, ~n1, ~n2>) ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) KDC_derive_ctx:
+   [ !Tok( $C, pop ), In( <n1, n2> ) ]
+  --[ TokUsed( $C, pop ) ]->
+   [ !KCtx( $C, pop, h(<pop, n1, n2>) ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) TokForgotten_never:
+   [ Fr( ~x ) ] --[ TokForgotten( 'never', ~x ), Never( ) ]-> [ ]
+
+  /* has exactly the trivial AC variant */
+
+restriction never:
+  "∀ #i. (Never( ) @ #i) ⇒ (⊥)"
+  // safety formula
+
+restriction token_not_forgotten:
+  "∀ c pop #i.
+    (TokUsed( c, pop ) @ #i) ⇒
+    (¬(∃ #x. (TokForgotten( c, pop ) @ #x) ∧ (#x < #i)))"
+  // safety formula
+
+restriction authz_revoked:
+  "∀ c pop #i #x.
+    (((TokUsed( c, pop ) @ #i) ∧ (Gone( c ) @ #x)) ∧ (#x < #i)) ⇒
+    (∃ #t. (Issued( c, pop ) @ #t) ∧ (#x < #t))"
+
+rule (modulo E) Client_join_req:
+   [ !CCtx( $C, pop, ctx ), Fr( ~n ) ]
+  --[ HonestReq( $C, ~n ), CtxAt( $C, ctx ) ]->
+   [ Out( senc(<'join', ~n>, ctx) ), CJoining( $C, ctx, ~n ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) KDC_join:
+   [
+   !KCtx( $C, pop, ctx ), In( senc(<'join', n>, ctx) ), Fr( ~e2 ), Fr( ~K2 )
+   ]
+  --[ Join( $C, n ), TokUsed( $C, pop ), InstallKDC( ~e2, ~K2 ) ]->
+   [
+   !Epoch( ~e2, ~K2 ), !KDCMem( $C, ctx ),
+   Out( senc(<'joinresp', ~e2, ~K2>, h(<ctx, n>)) )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction join_nonce_once:
+  "∀ c n #i #j. ((Join( c, n ) @ #i) ∧ (Join( c, n ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+rule (modulo E) Client_join_resp:
+   [
+   CJoining( $C, ctx, n ), !CCtx( $C, pop, ctx ),
+   In( senc(<'joinresp', e, K>, h(<ctx, n>)) )
+   ]
+  --[
+  Install( $C, e, K ), RespIn( $C, e, K ), Holds( $C, e, K ),
+  MemAt( $C, ctx )
+  ]->
+   [ Mem( $C, e, K, ctx ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) KDC_rekey:
+   [ Fr( ~e2 ), Fr( ~K2 ) ]
+  --[ InstallKDC( ~e2, ~K2 ) ]->
+   [ !Epoch( ~e2, ~K2 ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) KDC_deliver:
+   [ !KDCMem( $C, ctx ), !Epoch( e, K ) ]
+  --[ Deliver( $C, e ), CurrentEpoch( e ) ]->
+   [ Out( senc(<'rekey', e, K>, ctx) ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction deliver_current:
+  "∀ e #i.
+    (CurrentEpoch( e ) @ #i) ⇒
+    (∃ K #a.
+      ((InstallKDC( e, K ) @ #a) ∧ (#a < #i)) ∧
+      (¬(∃ e2 K2 #b. ((InstallKDC( e2, K2 ) @ #b) ∧ (#a < #b)) ∧ (#b < #i))))"
+
+restriction deliver_to_member:
+  "∀ c e #i.
+    (Deliver( c, e ) @ #i) ⇒
+    (∃ n #j.
+      ((Join( c, n ) @ #j) ∧ (#j < #i)) ∧
+      (¬(∃ #x. ((Gone( c ) @ #x) ∧ (#j < #x)) ∧ (#x < #i))))"
+
+rule (modulo E) Client_install:
+   [
+   Mem( $C, e, K, ctx ), !CCtx( $C, pop, ctx ),
+   In( senc(<'rekey', e2, K2>, ctx) )
+   ]
+  --[
+  Install( $C, e2, K2 ), RekeyIn( $C, e2, K2 ), Holds( $C, e2, K2 ),
+  Accept( e, e2 ), Erased( $C, e, K ), MemAt( $C, ctx )
+  ]->
+   [ Mem( $C, e2, K2, ctx ) ]
+
+  // loop breaker: [0]
+  /* has exactly the trivial AC variant */
+
+restriction pi1_strictly_newer:
+  "∀ e e2 K K2 #i #a #b.
+    (((Accept( e, e2 ) @ #i) ∧ (InstallKDC( e, K ) @ #a)) ∧
+     (InstallKDC( e2, K2 ) @ #b)) ⇒
+    (#a < #b)"
+  // safety formula
+
+rule (modulo E) KDC_leave:
+   [ !KDCMem( $C, ctx ), Fr( ~e2 ), Fr( ~K2 ) ]
+  --[ Leave( $C ), Gone( $C ), InstallKDC( ~e2, ~K2 ) ]->
+   [ !Epoch( ~e2, ~K2 ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) KDC_evict:
+   [ !KDCMem( $C, ctx ), Fr( ~e2 ), Fr( ~K2 ) ]
+  --[ Evict( $C ), Gone( $C ), InstallKDC( ~e2, ~K2 ) ]->
+   [ !Epoch( ~e2, ~K2 ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Member_send:
+   [ Mem( $C, e, K, ctx ), !CCtx( $C, pop, ctx ) ]
+  --[ Sent( $C, e ), Holds( $C, e, K ), MemAt( $C, ctx ) ]->
+   [ Mem( $C, e, K, ctx ), Out( senc(<'data', $C>, K) ) ]
+
+  // loop breaker: [0]
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Member_recv:
+   [ Mem( $R, e, K, ctx ), !CCtx( $R, pop, ctx ), In( senc(<'data', s>, K) )
+   ]
+  --[ Accepted( $R, s, e ), Holds( $R, e, K ), MemAt( $R, ctx ) ]->
+   [ Mem( $R, e, K, ctx ) ]
+
+  // loop breaker: [0]
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) StateReveal_mem:
+   [ Mem( $C, e, K, ctx ), !CCtx( $C, pop, ctx ), !Epoch( e, K ) ]
+  --[ StateReveal( $C ), Holds( $C, e, K ), MemAt( $C, ctx ) ]->
+   [ Mem( $C, e, K, ctx ), Out( K ) ]
+
+  // loop breaker: [0]
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) StateReveal_ctx:
+   [ !CCtx( $C, pop, ctx ) ] --[ StateReveal( $C ) ]-> [ Out( ctx ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) StateReveal_pop:
+   [ !PoP( $C, pop ) ] --[ StateReveal( $C ) ]-> [ Out( pop ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) LTKReveal:
+   [ !LTK( $C, ltk ) ] --[ LTKReveal( $C ) ]-> [ Out( ltk ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) RevealKDC:
+   [ !Epoch( e, K ) ] --[ RevealKDC( ) ]-> [ Out( K ) ]
+
+  /* has exactly the trivial AC variant */
+
+lemma resp_sources [sources]:
+  all-traces
+  "∀ C e K #i.
+    (RespIn( C, e, K ) @ #i) ⇒
+    ((∃ #j. (InstallKDC( e, K ) @ #j) ∧ (#j < #i)) ∨
+     (∃ #j #k.
+       (((!KU( e ) @ #j) ∧ (!KU( K ) @ #k)) ∧ (#j < #i)) ∧ (#k < #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C e K #i.
+  (RespIn( C, e, K ) @ #i)
+ ∧
+  (∀ #j. (InstallKDC( e, K ) @ #j) ⇒ ¬(#j < #i)) ∧
+  (∀ #j #k.
+    (!KU( e ) @ #j) ∧ (!KU( K ) @ #k) ⇒ ((¬(#j < #i)) ∨ (¬(#k < #i))))"
+*/
+by sorry
+
+lemma rekey_sources [sources]:
+  all-traces
+  "∀ C e K #i.
+    (RekeyIn( C, e, K ) @ #i) ⇒
+    ((∃ #j. (InstallKDC( e, K ) @ #j) ∧ (#j < #i)) ∨
+     (∃ #j #k.
+       (((!KU( e ) @ #j) ∧ (!KU( K ) @ #k)) ∧ (#j < #i)) ∧ (#k < #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C e K #i.
+  (RekeyIn( C, e, K ) @ #i)
+ ∧
+  (∀ #j. (InstallKDC( e, K ) @ #j) ⇒ ¬(#j < #i)) ∧
+  (∀ #j #k.
+    (!KU( e ) @ #j) ∧ (!KU( K ) @ #k) ⇒ ((¬(#j < #i)) ∨ (¬(#k < #i))))"
+*/
+by sorry
+
+lemma ctx_origin_req [reuse]:
+  all-traces
+  "∀ C ctx #i.
+    (CtxAt( C, ctx ) @ #i) ⇒
+    (∃ pop #j. (DeriveCtx( C, pop, ctx ) @ #j) ∧ (#j < #i))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C ctx #i.
+  (CtxAt( C, ctx ) @ #i)
+ ∧
+  ∀ pop #j. (DeriveCtx( C, pop, ctx ) @ #j) ⇒ ¬(#j < #i)"
+*/
+by sorry
+
+lemma pop_secret [reuse]:
+  all-traces
+  "∀ C pop #i #j.
+    ((PoPOf( C, pop ) @ #i) ∧ (K( pop ) @ #j)) ⇒
+    (∃ #t. StateReveal( C ) @ #t)"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C pop #i #j.
+  (PoPOf( C, pop ) @ #i) ∧ (K( pop ) @ #j)
+ ∧
+  ∀ #t. (StateReveal( C ) @ #t) ⇒ ⊥"
+*/
+by sorry
+
+lemma ctx_secret [reuse]:
+  all-traces
+  "∀ C pop ctx #i #j.
+    ((DeriveCtx( C, pop, ctx ) @ #i) ∧ (K( ctx ) @ #j)) ⇒
+    (∃ #t. StateReveal( C ) @ #t)"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C pop ctx #i #j.
+  (DeriveCtx( C, pop, ctx ) @ #i) ∧ (K( ctx ) @ #j)
+ ∧
+  ∀ #t. (StateReveal( C ) @ #t) ⇒ ⊥"
+*/
+by sorry
+
+lemma holds_from_install [use_induction]:
+  all-traces
+  "∀ C e K #i.
+    (Holds( C, e, K ) @ #i) ⇒
+    (∃ #j. (Install( C, e, K ) @ #j) ∧ (¬(#i < #j)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C e K #i.
+  (Holds( C, e, K ) @ #i) ∧ ∀ #j. (Install( C, e, K ) @ #j) ⇒ #i < #j"
+*/
+by sorry
+
+lemma key_secret_honest:
+  all-traces
+  "∀ e K #i #j.
+    (((((InstallKDC( e, K ) @ #i) ∧ (K( K ) @ #j)) ∧
+       (¬(∃ c #t. StateReveal( c ) @ #t))) ∧
+      (¬(∃ c #t. LTKReveal( c ) @ #t))) ∧
+     (¬(∃ #k. RevealKDC( ) @ #k))) ⇒
+    (⊥)"
+/*
+guarded formula characterizing all counter-examples:
+"∃ e K #i #j.
+  (InstallKDC( e, K ) @ #i) ∧ (K( K ) @ #j)
+ ∧
+  (∀ c #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ c #t. (LTKReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥)"
+*/
+by sorry
+
+lemma Z_join:
+  exists-trace
+  "∃ a n e K #j #d.
+    ((((((Join( a, n ) @ #j) ∧ (Install( a, e, K ) @ #d)) ∧
+        (¬(∃ e0 e1 #k. Accept( e0, e1 ) @ #k))) ∧
+       (¬(∃ c e0 #k. Sent( c, e0 ) @ #k))) ∧
+      (¬(∃ c #t. StateReveal( c ) @ #t))) ∧
+     (¬(∃ c #t. LTKReveal( c ) @ #t))) ∧
+    (¬(∃ #r. RevealKDC( ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ a n e K #j #d.
+  (Join( a, n ) @ #j) ∧ (Install( a, e, K ) @ #d)
+ ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ ⊥) ∧
+  (∀ c e0 #k. (Sent( c, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ c #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ c #t. (LTKReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥)"
+*/
+by sorry
+
+lemma V1_join_leave_install:
+  exists-trace
+  "∃ a b n1 n2 e K #j1 #j2 #x #i #d.
+    ((((((((((((((Join( a, n1 ) @ #j1) ∧ (Join( b, n2 ) @ #j2)) ∧
+                (Leave( b ) @ #x)) ∧
+               (InstallKDC( e, K ) @ #i)) ∧
+              (Install( a, e, K ) @ #d)) ∧
+             (#j1 < #j2)) ∧
+            (#j2 < #x)) ∧
+           (#x = #i)) ∧
+          (#i < #d)) ∧
+         (¬(a = b))) ∧
+        (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ (#k = #d))) ∧
+       (¬(∃ c e0 #k. Sent( c, e0 ) @ #k))) ∧
+      (¬(∃ #r. RevealKDC( ) @ #r))) ∧
+     (¬(∃ c #t. StateReveal( c ) @ #t))) ∧
+    (¬(∃ c #t. LTKReveal( c ) @ #t))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ a b n1 n2 e K #j1 #j2 #x #i #d.
+  (Join( a, n1 ) @ #j1) ∧
+  (Join( b, n2 ) @ #j2) ∧
+  (Leave( b ) @ #x) ∧
+  (InstallKDC( e, K ) @ #i) ∧
+  (Install( a, e, K ) @ #d) ∧
+  (#x = #i)
+ ∧
+  (#j1 < #j2) ∧
+  (#j2 < #x) ∧
+  (#i < #d) ∧
+  (¬(a = b)) ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ #k = #d) ∧
+  (∀ c e0 #k. (Sent( c, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥) ∧
+  (∀ c #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ c #t. (LTKReveal( c ) @ #t) ⇒ ⊥)"
+*/
+by sorry
+
+lemma V3_leave_rejoin:
+  exists-trace
+  "∃ a n1 n2 #j1 #x #j2.
+    (((((((((Join( a, n1 ) @ #j1) ∧ (Leave( a ) @ #x)) ∧
+           (Join( a, n2 ) @ #j2)) ∧
+          (#j1 < #x)) ∧
+         (#x < #j2)) ∧
+        (¬(∃ e0 e1 #k. Accept( e0, e1 ) @ #k))) ∧
+       (¬(∃ c e0 #k. Sent( c, e0 ) @ #k))) ∧
+      (¬(∃ c #t. StateReveal( c ) @ #t))) ∧
+     (¬(∃ c #t. LTKReveal( c ) @ #t))) ∧
+    (¬(∃ #r. RevealKDC( ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ a n1 n2 #j1 #x #j2.
+  (Join( a, n1 ) @ #j1) ∧ (Leave( a ) @ #x) ∧ (Join( a, n2 ) @ #j2)
+ ∧
+  (#j1 < #x) ∧
+  (#x < #j2) ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ ⊥) ∧
+  (∀ c e0 #k. (Sent( c, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ c #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ c #t. (LTKReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥)"
+*/
+by sorry
+
+lemma V5_catchup:
+  exists-trace
+  "∃ a n e K e2 K2 #j #i1 #i2 #d.
+    ((((((((((((Join( a, n ) @ #j) ∧ (InstallKDC( e, K ) @ #i1)) ∧
+              (InstallKDC( e2, K2 ) @ #i2)) ∧
+             (Install( a, e2, K2 ) @ #d)) ∧
+            (#j < #i1)) ∧
+           (#i1 < #i2)) ∧
+          (#i2 < #d)) ∧
+         (¬(∃ #d0. Install( a, e, K ) @ #d0))) ∧
+        (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ (#k = #d))) ∧
+       (¬(∃ c e0 #k. Sent( c, e0 ) @ #k))) ∧
+      (¬(∃ #r. RevealKDC( ) @ #r))) ∧
+     (¬(∃ c #t. StateReveal( c ) @ #t))) ∧
+    (¬(∃ c #t. LTKReveal( c ) @ #t))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ a n e K e2 K2 #j #i1 #i2 #d.
+  (Join( a, n ) @ #j) ∧
+  (InstallKDC( e, K ) @ #i1) ∧
+  (InstallKDC( e2, K2 ) @ #i2) ∧
+  (Install( a, e2, K2 ) @ #d)
+ ∧
+  (#j < #i1) ∧
+  (#i1 < #i2) ∧
+  (#i2 < #d) ∧
+  (∀ #d0. (Install( a, e, K ) @ #d0) ⇒ ⊥) ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ #k = #d) ∧
+  (∀ c e0 #k. (Sent( c, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥) ∧
+  (∀ c #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ c #t. (LTKReveal( c ) @ #t) ⇒ ⊥)"
+*/
+by sorry
+
+lemma V8_past_premises:
+  exists-trace
+  "∃ c e K #i #z #t.
+    ((((((((((InstallKDC( e, K ) @ #i) ∧ (Erased( c, e, K ) @ #z)) ∧
+            (StateReveal( c ) @ #t)) ∧
+           (#z < #t)) ∧
+          (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ (#k = #z))) ∧
+         (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ (#t2 = #t))) ∧
+        (∀ c2 n #k. (Join( c2, n ) @ #k) ⇒ (c2 = c))) ∧
+       (¬(∃ c2 #k. Gone( c2 ) @ #k))) ∧
+      (¬(∃ c2 e0 #k. Sent( c2, e0 ) @ #k))) ∧
+     (¬(∃ c2 #u. LTKReveal( c2 ) @ #u))) ∧
+    (¬(∃ #r. RevealKDC( ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ c e K #i #z #t.
+  (InstallKDC( e, K ) @ #i) ∧
+  (Erased( c, e, K ) @ #z) ∧
+  (StateReveal( c ) @ #t)
+ ∧
+  (#z < #t) ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ #k = #z) ∧
+  (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ #t2 = #t) ∧
+  (∀ c2 n #k. (Join( c2, n ) @ #k) ⇒ c2 = c) ∧
+  (∀ c2 #k. (Gone( c2 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 e0 #k. (Sent( c2, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 #u. (LTKReveal( c2 ) @ #u) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥)"
+*/
+by sorry
+
+lemma V9_leave_capture_rejoin:
+  exists-trace
+  "∃ c n1 n2 pop #j1 #x #t #s #h #j2.
+    (((((((((((((((Join( c, n1 ) @ #j1) ∧ (Leave( c ) @ #x)) ∧
+                 (StateReveal( c ) @ #t)) ∧
+                (Issued( c, pop ) @ #s)) ∧
+               (HonestReq( c, n2 ) @ #h)) ∧
+              (Join( c, n2 ) @ #j2)) ∧
+             (#j1 < #x)) ∧
+            (#x < #t)) ∧
+           (#t < #s)) ∧
+          (#s < #h)) ∧
+         (#h < #j2)) ∧
+        (¬(∃ c2 #t2. (StateReveal( c2 ) @ #t2) ∧ (¬(#t2 = #t))))) ∧
+       (¬(∃ e0 e1 #k. Accept( e0, e1 ) @ #k))) ∧
+      (¬(∃ c2 e0 #k. Sent( c2, e0 ) @ #k))) ∧
+     (¬(∃ c2 #u. LTKReveal( c2 ) @ #u))) ∧
+    (¬(∃ #r. RevealKDC( ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ c n1 n2 pop #j1 #x #t #s #h #j2.
+  (Join( c, n1 ) @ #j1) ∧
+  (Leave( c ) @ #x) ∧
+  (StateReveal( c ) @ #t) ∧
+  (Issued( c, pop ) @ #s) ∧
+  (HonestReq( c, n2 ) @ #h) ∧
+  (Join( c, n2 ) @ #j2)
+ ∧
+  (#j1 < #x) ∧
+  (#x < #t) ∧
+  (#t < #s) ∧
+  (#s < #h) ∧
+  (#h < #j2) ∧
+  (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ #t2 = #t) ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 e0 #k. (Sent( c2, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 #u. (LTKReveal( c2 ) @ #u) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥)"
+*/
+simplify
+solve( !KCtx( $C, pop, ctx ) ▶₀ #j1 )
+  case KDC_derive_ctx_case_1
+  solve( !KDCMem( $C, ctx.1 ) ▶₀ #x )
+    case KDC_join_case_1
+    solve( !CCtx( $C, pop, h(<pop.1, ~n1, ~n2>) ) ▶₀ #h )
+      case Client_derive_ctx
+      solve( !KCtx( $C, pop.2, ctx ) ▶₀ #j2 )
+        case KDC_derive_ctx_case_1
+        solve( (¬(#x < #vr.9))  ∥ (∃ #t. (Issued( $C, ~pop.2 ) @ #t) ∧ #x < #t) )
+          case case_2
+          solve( StateReveal( $C ) @ #t )
+            case StateReveal_ctx
+            solve( !CCtx( $C, pop.3, ctx ) ▶₀ #t )
+              case Client_derive_ctx
+              solve( Issued( $C, pop.5 ) @ #s )
+                case AS_issue
+                solve( !LTK( $C, ltk ) ▶₀ #s )
+                  case Client_register
+                  solve( Issued( $C, ~pop.2 ) @ #t.1 )
+                    case AS_issue
+                    solve( !KU( senc(<'join', n1.2>, h(<~pop.1, n1.1, n2.1>)) ) @ #vk )
+                      case Client_join_req
+                      solve( !KU( senc(<'join', ~n>, h(<~pop.2, n1.2, n2.2>)) ) @ #vk.1 )
+                        case Client_join_req
+                        solve( !KU( senc(<'join', n.2>, h(<~pop.4, n1.3, n2.3>)) ) @ #vk.5 )
+                          case Client_join_req
+                          solve( !KU( ~n1.1 ) @ #vk.4 )
+                            case Client_derive_ctx
+                            solve( !KU( ~n2.1 ) @ #vk.5 )
+                              case Client_derive_ctx
+                              solve( !KU( ~n1 ) @ #vk.10 )
+                                case Client_derive_ctx
+                                solve( !KU( ~n2 ) @ #vk.11 )
+                                  case Client_derive_ctx
+                                  solve( !KU( ~n1.3 ) @ #vk.10 )
+                                    case Client_derive_ctx
+                                    solve( !KU( ~n2.3 ) @ #vk.11 )
+                                      case Client_derive_ctx
+                                      SOLVED // trace found
+                                    qed
+                                  qed
+                                qed
+                              qed
+                            qed
+                          qed
+                        qed
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma V10_evict_capture_rejoin:
+  exists-trace
+  "∃ c n1 n2 pop #j1 #x #t #s #h #j2.
+    (((((((((((((((Join( c, n1 ) @ #j1) ∧ (Evict( c ) @ #x)) ∧
+                 (StateReveal( c ) @ #t)) ∧
+                (Issued( c, pop ) @ #s)) ∧
+               (HonestReq( c, n2 ) @ #h)) ∧
+              (Join( c, n2 ) @ #j2)) ∧
+             (#j1 < #x)) ∧
+            (#x < #t)) ∧
+           (#t < #s)) ∧
+          (#s < #h)) ∧
+         (#h < #j2)) ∧
+        (¬(∃ c2 #t2. (StateReveal( c2 ) @ #t2) ∧ (¬(#t2 = #t))))) ∧
+       (¬(∃ e0 e1 #k. Accept( e0, e1 ) @ #k))) ∧
+      (¬(∃ c2 e0 #k. Sent( c2, e0 ) @ #k))) ∧
+     (¬(∃ c2 #u. LTKReveal( c2 ) @ #u))) ∧
+    (¬(∃ #r. RevealKDC( ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ c n1 n2 pop #j1 #x #t #s #h #j2.
+  (Join( c, n1 ) @ #j1) ∧
+  (Evict( c ) @ #x) ∧
+  (StateReveal( c ) @ #t) ∧
+  (Issued( c, pop ) @ #s) ∧
+  (HonestReq( c, n2 ) @ #h) ∧
+  (Join( c, n2 ) @ #j2)
+ ∧
+  (#j1 < #x) ∧
+  (#x < #t) ∧
+  (#t < #s) ∧
+  (#s < #h) ∧
+  (#h < #j2) ∧
+  (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ #t2 = #t) ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 e0 #k. (Sent( c2, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 #u. (LTKReveal( c2 ) @ #u) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥)"
+*/
+by sorry
+
+lemma V11_capture_evict_rejoin:
+  exists-trace
+  "∃ c n1 n2 #j1 #t #x #j2.
+    ((((((((((((Join( c, n1 ) @ #j1) ∧ (StateReveal( c ) @ #t)) ∧
+              (Evict( c ) @ #x)) ∧
+             (Join( c, n2 ) @ #j2)) ∧
+            (#j1 < #t)) ∧
+           (#t < #x)) ∧
+          (#x < #j2)) ∧
+         (¬(∃ #u. HonestReq( c, n2 ) @ #u))) ∧
+        (¬(∃ c2 #t2. (StateReveal( c2 ) @ #t2) ∧ (¬(#t2 = #t))))) ∧
+       (¬(∃ e0 e1 #k. Accept( e0, e1 ) @ #k))) ∧
+      (¬(∃ c2 e0 #k. Sent( c2, e0 ) @ #k))) ∧
+     (¬(∃ c2 #u. LTKReveal( c2 ) @ #u))) ∧
+    (¬(∃ #r. RevealKDC( ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ c n1 n2 #j1 #t #x #j2.
+  (Join( c, n1 ) @ #j1) ∧
+  (StateReveal( c ) @ #t) ∧
+  (Evict( c ) @ #x) ∧
+  (Join( c, n2 ) @ #j2)
+ ∧
+  (#j1 < #t) ∧
+  (#t < #x) ∧
+  (#x < #j2) ∧
+  (∀ #u. (HonestReq( c, n2 ) @ #u) ⇒ ⊥) ∧
+  (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ #t2 = #t) ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 e0 #k. (Sent( c2, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ c2 #u. (LTKReveal( c2 ) @ #u) ⇒ ⊥) ∧
+  (∀ #r. (RevealKDC( ) @ #r) ⇒ ⊥)"
+*/
+by sorry
+
+lemma V_connectivity:
+  exists-trace
+  "∃ e K #i #j.
+    (((((InstallKDC( e, K ) @ #i) ∧ (K( K ) @ #j)) ∧
+       (¬(∃ e0 e1 #k. Accept( e0, e1 ) @ #k))) ∧
+      (¬(∃ c e0 #k. Sent( c, e0 ) @ #k))) ∧
+     (¬(∃ c #t. StateReveal( c ) @ #t))) ∧
+    (¬(∃ c #t. LTKReveal( c ) @ #t))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ e K #i #j.
+  (InstallKDC( e, K ) @ #i) ∧ (K( K ) @ #j)
+ ∧
+  (∀ e0 e1 #k. (Accept( e0, e1 ) @ #k) ⇒ ⊥) ∧
+  (∀ c e0 #k. (Sent( c, e0 ) @ #k) ⇒ ⊥) ∧
+  (∀ c #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ c #t. (LTKReveal( c ) @ #t) ⇒ ⊥)"
+*/
+by sorry
+
+lemma P1_auth [reuse]:
+  all-traces
+  "∀ c e K #i.
+    (((Install( c, e, K ) @ #i) ∧ (¬(∃ #t. StateReveal( c ) @ #t))) ∧
+     (¬(∃ #t. LTKReveal( c ) @ #t))) ⇒
+    ((∃ #j. (InstallKDC( e, K ) @ #j) ∧ (#j < #i)) ∨
+     (∃ #k. RevealKDC( ) @ #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c e K #i.
+  (Install( c, e, K ) @ #i)
+ ∧
+  (∀ #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #t. (LTKReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #j. (InstallKDC( e, K ) @ #j) ⇒ ¬(#j < #i)) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥)"
+*/
+by sorry
+
+lemma P1_agree:
+  all-traces
+  "∀ c c2 e K K2 #i #j.
+    ((((((Install( c, e, K ) @ #i) ∧ (Install( c2, e, K2 ) @ #j)) ∧
+        (¬(∃ #t. StateReveal( c ) @ #t))) ∧
+       (¬(∃ #t. LTKReveal( c ) @ #t))) ∧
+      (¬(∃ #t. StateReveal( c2 ) @ #t))) ∧
+     (¬(∃ #t. LTKReveal( c2 ) @ #t))) ⇒
+    ((K = K2) ∨ (∃ #k. RevealKDC( ) @ #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c c2 e K K2 #i #j.
+  (Install( c, e, K ) @ #i) ∧ (Install( c2, e, K2 ) @ #j)
+ ∧
+  (∀ #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #t. (LTKReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #t. (StateReveal( c2 ) @ #t) ⇒ ⊥) ∧
+  (∀ #t. (LTKReveal( c2 ) @ #t) ⇒ ⊥) ∧
+  (¬(K = K2)) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥)"
+*/
+by sorry
+
+lemma P2_secret [use_induction]:
+  all-traces
+  "∀ e K #i #j.
+    ((InstallKDC( e, K ) @ #i) ∧ (K( K ) @ #j)) ⇒
+    (((∃ #k. RevealKDC( ) @ #k) ∨
+      (∃ c n #jn #t.
+        (((StateReveal( c ) @ #t) ∧ (Join( c, n ) @ #jn)) ∧ (¬(#i < #jn))) ∧
+        (¬(∃ #x. ((Gone( c ) @ #x) ∧ (#jn < #x)) ∧ (¬(#i < #x)))))) ∨
+     (∃ c n #jn #t.
+       (((LTKReveal( c ) @ #t) ∧ (Join( c, n ) @ #jn)) ∧ (¬(#i < #jn))) ∧
+       (¬(∃ #x. ((Gone( c ) @ #x) ∧ (#jn < #x)) ∧ (¬(#i < #x))))))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ e K #i #j.
+  (InstallKDC( e, K ) @ #i) ∧ (K( K ) @ #j)
+ ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥) ∧
+  (∀ c n #jn #t.
+    (StateReveal( c ) @ #t) ∧ (Join( c, n ) @ #jn)
+   ⇒
+    ((#i < #jn) ∨ (∃ #x. (Gone( c ) @ #x) ∧ (#jn < #x) ∧ (¬(#i < #x))))) ∧
+  (∀ c n #jn #t.
+    (LTKReveal( c ) @ #t) ∧ (Join( c, n ) @ #jn)
+   ⇒
+    ((#i < #jn) ∨ (∃ #x. (Gone( c ) @ #x) ∧ (#jn < #x) ∧ (¬(#i < #x)))))"
+*/
+by sorry
+
+lemma P2_BS:
+  all-traces
+  "∀ c e K n #i #j #y #t.
+    ((((((InstallKDC( e, K ) @ #i) ∧ (Join( c, n ) @ #y)) ∧ (#i < #y)) ∧
+       (StateReveal( c ) @ #t)) ∧
+      (K( K ) @ #j)) ∧
+     (¬(∃ n0 #y0. (Join( c, n0 ) @ #y0) ∧ (¬(#i < #y0))))) ⇒
+    (((∃ c2 #t2. (StateReveal( c2 ) @ #t2) ∧ (¬(c2 = c))) ∨
+      (∃ c2 #t2. LTKReveal( c2 ) @ #t2)) ∨
+     (∃ #k. RevealKDC( ) @ #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c e K n #i #j #y #t.
+  (InstallKDC( e, K ) @ #i) ∧
+  (Join( c, n ) @ #y) ∧
+  (StateReveal( c ) @ #t) ∧
+  (K( K ) @ #j)
+ ∧
+  (#i < #y) ∧
+  (∀ n0 #y0. (Join( c, n0 ) @ #y0) ⇒ #i < #y0) ∧
+  (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ c2 = c) ∧
+  (∀ c2 #t2. (LTKReveal( c2 ) @ #t2) ⇒ ⊥) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥)"
+*/
+by sorry
+
+lemma P2_FS:
+  all-traces
+  "∀ c e K #i #j #x #t.
+    ((((((InstallKDC( e, K ) @ #i) ∧ (Gone( c ) @ #x)) ∧ (¬(#i < #x))) ∧
+       (StateReveal( c ) @ #t)) ∧
+      (K( K ) @ #j)) ∧
+     (¬(∃ n #y. (Join( c, n ) @ #y) ∧ (#x < #y)))) ⇒
+    (((∃ c2 #t2. (StateReveal( c2 ) @ #t2) ∧ (¬(c2 = c))) ∨
+      (∃ c2 #t2. LTKReveal( c2 ) @ #t2)) ∨
+     (∃ #k. RevealKDC( ) @ #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c e K #i #j #x #t.
+  (InstallKDC( e, K ) @ #i) ∧
+  (Gone( c ) @ #x) ∧
+  (StateReveal( c ) @ #t) ∧
+  (K( K ) @ #j)
+ ∧
+  (¬(#i < #x)) ∧
+  (∀ n #y. (Join( c, n ) @ #y) ⇒ ¬(#x < #y)) ∧
+  (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ c2 = c) ∧
+  (∀ c2 #t2. (LTKReveal( c2 ) @ #t2) ⇒ ⊥) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥)"
+*/
+by sorry
+
+lemma P2_Past:
+  all-traces
+  "∀ c e K #i #j #z.
+    (((((InstallKDC( e, K ) @ #i) ∧ (Erased( c, e, K ) @ #z)) ∧
+       (K( K ) @ #j)) ∧
+      (∃ #t. StateReveal( c ) @ #t)) ∧
+     (∀ #t. (StateReveal( c ) @ #t) ⇒ (#z < #t))) ⇒
+    (((∃ c2 #t2. (StateReveal( c2 ) @ #t2) ∧ (¬(c2 = c))) ∨
+      (∃ c2 #t2. LTKReveal( c2 ) @ #t2)) ∨
+     (∃ #k. RevealKDC( ) @ #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c e K #i #j #z.
+  (InstallKDC( e, K ) @ #i) ∧ (Erased( c, e, K ) @ #z) ∧ (K( K ) @ #j)
+ ∧
+  (∃ #t. (StateReveal( c ) @ #t)) ∧
+  (∀ #t. (StateReveal( c ) @ #t) ⇒ #z < #t) ∧
+  (∀ c2 #t2. (StateReveal( c2 ) @ #t2) ⇒ c2 = c) ∧
+  (∀ c2 #t2. (LTKReveal( c2 ) @ #t2) ⇒ ⊥) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥)"
+*/
+by sorry
+
+lemma P3_order:
+  all-traces
+  "∀ c e e2 K K2 #i #j.
+    ((((((Install( c, e, K ) @ #i) ∧ (Install( c, e2, K2 ) @ #j)) ∧
+        (#i < #j)) ∧
+       (¬(∃ #t. StateReveal( c ) @ #t))) ∧
+      (¬(∃ #t. LTKReveal( c ) @ #t))) ∧
+     (¬(∃ #k. RevealKDC( ) @ #k))) ⇒
+    (((e = e2) ∧ (K = K2)) ∨
+     (∃ #a #b.
+       ((InstallKDC( e, K ) @ #a) ∧ (InstallKDC( e2, K2 ) @ #b)) ∧ (#a < #b)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c e e2 K K2 #i #j.
+  (Install( c, e, K ) @ #i) ∧ (Install( c, e2, K2 ) @ #j)
+ ∧
+  (#i < #j) ∧
+  (∀ #t. (StateReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #t. (LTKReveal( c ) @ #t) ⇒ ⊥) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥) ∧
+  (((¬(e = e2)) ∨ (¬(K = K2)))) ∧
+  (∀ #a #b.
+    (InstallKDC( e, K ) @ #a) ∧ (InstallKDC( e2, K2 ) @ #b) ⇒ ¬(#a < #b))"
+*/
+by sorry
+
+lemma P4p_evict:
+  all-traces
+  "∀ c n #x #y.
+    (((Evict( c ) @ #x) ∧ (Join( c, n ) @ #y)) ∧ (#x < #y)) ⇒
+    (∃ #t. ((TokenIssued( c ) @ #t) ∧ (#x < #t)) ∧ (#t < #y))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c n #x #y.
+  (Evict( c ) @ #x) ∧ (Join( c, n ) @ #y)
+ ∧
+  (#x < #y) ∧
+  (∀ #t. (TokenIssued( c ) @ #t) ⇒ ((¬(#x < #t)) ∨ (¬(#t < #y))))"
+*/
+by sorry
+
+lemma P4p_adv:
+  all-traces
+  "∀ c n #x #t #y.
+    (((((((Evict( c ) @ #x) ∧ (StateReveal( c ) @ #t)) ∧ (#x < #y)) ∧
+        (Join( c, n ) @ #y)) ∧
+       (#t < #y)) ∧
+      (¬(∃ #u. LTKReveal( c ) @ #u))) ∧
+     (∀ pop #s #t2.
+       (((Issued( c, pop ) @ #s) ∧ (#x < #s)) ∧ (StateReveal( c ) @ #t2)) ⇒
+       (#t2 < #s))) ⇒
+    (∃ #u. (HonestReq( c, n ) @ #u) ∧ (#u < #y))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c n #x #t #y.
+  (Evict( c ) @ #x) ∧ (StateReveal( c ) @ #t) ∧ (Join( c, n ) @ #y)
+ ∧
+  (#x < #y) ∧
+  (#t < #y) ∧
+  (∀ #u. (LTKReveal( c ) @ #u) ⇒ ⊥) ∧
+  (∀ pop #s #t2.
+    (Issued( c, pop ) @ #s) ∧ (StateReveal( c ) @ #t2)
+   ⇒
+    ((¬(#x < #s)) ∨ (#t2 < #s))) ∧
+  (∀ #u. (HonestReq( c, n ) @ #u) ⇒ ¬(#u < #y))"
+*/
+by sorry
+
+lemma P_Rejoin:
+  all-traces
+  "∀ c n #x #t #y.
+    (((((((Leave( c ) @ #x) ∧ (StateReveal( c ) @ #t)) ∧ (#x < #t)) ∧
+        (Join( c, n ) @ #y)) ∧
+       (#t < #y)) ∧
+      (¬(∃ #u. LTKReveal( c ) @ #u))) ∧
+     (∀ pop #s #t2.
+       (((Issued( c, pop ) @ #s) ∧ (#x < #s)) ∧ (StateReveal( c ) @ #t2)) ⇒
+       (#t2 < #s))) ⇒
+    (∃ #u. (HonestReq( c, n ) @ #u) ∧ (#u < #y))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ c n #x #t #y.
+  (Leave( c ) @ #x) ∧ (StateReveal( c ) @ #t) ∧ (Join( c, n ) @ #y)
+ ∧
+  (#x < #t) ∧
+  (#t < #y) ∧
+  (∀ #u. (LTKReveal( c ) @ #u) ⇒ ⊥) ∧
+  (∀ pop #s #t2.
+    (Issued( c, pop ) @ #s) ∧ (StateReveal( c ) @ #t2)
+   ⇒
+    ((¬(#x < #s)) ∨ (#t2 < #s))) ∧
+  (∀ #u. (HonestReq( c, n ) @ #u) ⇒ ¬(#u < #y))"
+*/
+by sorry
+
+lemma P5_no_stale_accept:
+  all-traces
+  "∀ r s e e2 K2 #i #w.
+    ((((((Accepted( r, s, e ) @ #i) ∧ (Install( r, e2, K2 ) @ #w)) ∧
+        (#w < #i)) ∧
+       (¬(∃ #t. StateReveal( r ) @ #t))) ∧
+      (¬(∃ #t. LTKReveal( r ) @ #t))) ∧
+     (¬(∃ #k. RevealKDC( ) @ #k))) ⇒
+    ((e = e2) ∨
+     (∃ K #a #b.
+       ((InstallKDC( e2, K2 ) @ #a) ∧ (InstallKDC( e, K ) @ #b)) ∧ (#a < #b)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ r s e e2 K2 #i #w.
+  (Accepted( r, s, e ) @ #i) ∧ (Install( r, e2, K2 ) @ #w)
+ ∧
+  (#w < #i) ∧
+  (∀ #t. (StateReveal( r ) @ #t) ⇒ ⊥) ∧
+  (∀ #t. (LTKReveal( r ) @ #t) ⇒ ⊥) ∧
+  (∀ #k. (RevealKDC( ) @ #k) ⇒ ⊥) ∧
+  (¬(e = e2)) ∧
+  (∀ K #a #b.
+    (InstallKDC( e2, K2 ) @ #a) ∧ (InstallKDC( e, K ) @ #b) ⇒ ¬(#a < #b))"
+*/
+by sorry
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.10.0
+Maude version 3.4
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2025-07-07 04:54:25.960893702 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: M_PtP.spthy
+
+  processing time: 193.42s
+  
+  resp_sources (all-traces): analysis incomplete (1 steps)
+  rekey_sources (all-traces): analysis incomplete (1 steps)
+  ctx_origin_req (all-traces): analysis incomplete (1 steps)
+  pop_secret (all-traces): analysis incomplete (1 steps)
+  ctx_secret (all-traces): analysis incomplete (1 steps)
+  holds_from_install (all-traces): analysis incomplete (1 steps)
+  key_secret_honest (all-traces): analysis incomplete (1 steps)
+  Z_join (exists-trace): analysis incomplete (1 steps)
+  V1_join_leave_install (exists-trace): analysis incomplete (1 steps)
+  V3_leave_rejoin (exists-trace): analysis incomplete (1 steps)
+  V5_catchup (exists-trace): analysis incomplete (1 steps)
+  V8_past_premises (exists-trace): analysis incomplete (1 steps)
+  V9_leave_capture_rejoin (exists-trace): verified (21 steps)
+  V10_evict_capture_rejoin (exists-trace): analysis incomplete (1 steps)
+  V11_capture_evict_rejoin (exists-trace): analysis incomplete (1 steps)
+  V_connectivity (exists-trace): analysis incomplete (1 steps)
+  P1_auth (all-traces): analysis incomplete (1 steps)
+  P1_agree (all-traces): analysis incomplete (1 steps)
+  P2_secret (all-traces): analysis incomplete (1 steps)
+  P2_BS (all-traces): analysis incomplete (1 steps)
+  P2_FS (all-traces): analysis incomplete (1 steps)
+  P2_Past (all-traces): analysis incomplete (1 steps)
+  P3_order (all-traces): analysis incomplete (1 steps)
+  P4p_evict (all-traces): analysis incomplete (1 steps)
+  P4p_adv (all-traces): analysis incomplete (1 steps)
+  P_Rejoin (all-traces): analysis incomplete (1 steps)
+  P5_no_stale_accept (all-traces): analysis incomplete (1 steps)
+
+==============================================================================
+# model=M_PtP.spthy variant=V9_leave_capture_rejoin_AUTHZ_REVOKED flags=--prove=V9_leave_capture_rejoin -D=AUTHZ_REVOKED mem=4g timeout_s=600 start=2026-12-21T23:14:21Z end=2026-12-21T23:17:36Z rc=0
+# model_sha256=d406958c10e6e4e9ea0862096e900047a829a07e9f843a1d02edb8c9320ecbb2
+# tool=tamarin-prover 1.10.0 (docker lmandrelli/tamarin-prover:1.10.0)

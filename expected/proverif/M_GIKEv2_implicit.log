@@ -1,0 +1,563 @@
+Process 0 (that is, the initial process):
+(
+    {1}out(c, pk(skG));
+    {2}out(c, pk(skF));
+    {3}event SendG(e1,TEK1);
+    {4}out(c, senc((tReg,e1,k7,k3,k1,Ksa1,TEK1),kA));
+    {5}out(c, senc((tReg,e1,k8,k3,k1,Ksa1,TEK1),kB));
+    {6}out(c, senc((tReg,e1,k9,k4,k1,Ksa1,TEK1),kC));
+    {7}out(c, senc((tReg,e1,k11,k5,k2,Ksa1,TEK1),kE));
+    {8}out(c, senc((tReg,e1,k12,k5,k2,Ksa1,TEK1),kF));
+    {9}out(c, senc((tReg,e1,k13,k6,k2,Ksa1,TEK1),kG));
+    {10}out(c, senc((tReg,e1,k14,k6,k2,Ksa1,TEK1),kH));
+    {11}event SendG(e2,TEK2);
+    {12}let ks: key = Ksa1 in
+    {13}out(c, senc((tRekey,e2,Ksa2,TEK2),h(ks,cW)));
+    {14}out(c, senc((tSA,e3,Ksa3),k1));
+    {15}out(c, senc((tSA,e3,Ksa3),k15));
+    {16}out(c, senc((tNode,k15),k6));
+    {17}out(c, senc((tNode,k15),k16));
+    {18}out(c, senc((tNode,k16),k11));
+    {19}event SendG(e3,TEK3);
+    {20}let ks_1: key = Ksa3 in
+    {21}out(c, senc((tTEK,e3,TEK3),h(ks_1,cW)));
+    {22}out(c, senc((tReg,e4,k10,k4,k1,Ksa4,TEK4),kD));
+    {23}event SendG(e4,TEK4);
+    {24}let ks_2: key = Ksa3 in
+    {25}out(c, senc((tRekey,e4,Ksa4,TEK4),h(ks_2,cW)))
+) | (
+    {26}in(c, m: bitstring);
+    {27}let (=tReg,=e1,kl: key,kn: key,kr: key,ksa: key,tek: key) = sdec(m,kA) in
+    {28}event InstallA(e1,tek);
+    (
+        {29}out(stN, kn)
+    ) | (
+        {30}out(stR, kr)
+    ) | (
+        {31}out(stS, ksa)
+    ) | (
+        {32}!
+        {33}in(stN, kn1: key);
+        {34}in(c, m1: bitstring);
+        {35}let (=tNode,krx: key) = sdec(m1,kn1) in
+        (
+            {36}out(stN, kn1)
+        ) | (
+            {37}out(stR, krx)
+        )
+    ) | (
+        {38}!
+        {39}in(stR, kr1: key);
+        {40}in(c, m2: bitstring);
+        {41}let (=tSA,e: bitstring,ksx: key) = sdec(m2,kr1) in
+        (
+            {42}out(stR, kr1)
+        ) | (
+            {43}out(stS, ksx)
+        )
+    ) | (
+        {44}!
+        {45}in(stS, ks1: key);
+        {46}in(c, m3: bitstring);
+        {47}let (=tTEK,e_1: bitstring,t: key) = sdec(m3,h(ks1,cW)) in
+        {48}event InstallA(e_1,t);
+        {49}out(stS, ks1)
+    ) | (
+        {50}!
+        {51}in(stS, ks1_1: key);
+        {52}in(c, m4: bitstring);
+        {53}let (=tRekey,e_2: bitstring,ksx_1: key,t_1: key) = sdec(m4,h(ks1_1,cW)) in
+        {54}event InstallA(e_2,t_1);
+        (
+            {55}out(stS, ks1_1)
+        ) | (
+            {56}out(stS, ksx_1)
+        )
+    )
+) | (
+    {57}in(c, m_1: bitstring);
+    {58}let (=tReg,=e4,kl_1: key,kn_1: key,kr_1: key,ksa_1: key,tek_1: key) = sdec(m_1,kD) in
+    {59}event InstallD(e4,tek_1)
+) | (
+    {60}out(c, k12);
+    {61}out(c, k5);
+    {62}out(c, k2);
+    {63}out(c, Ksa2);
+    {64}out(c, TEK2);
+    {65}out(c, skF)
+)
+
+-- Query not attacker(TEK3[]) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Termination warning: Selecting an hypothesis matching the conclusion.
+In case of non-termination, try a noselect declaration implying the following one:
+   noselect ks1_2:key; mess(stS[],*ks1_2).
+Starting query not attacker(TEK3[])
+RESULT not attacker(TEK3[]) is true.
+-- Query not attacker(TEK4[]) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Termination warning: Selecting an hypothesis matching the conclusion.
+In case of non-termination, try a noselect declaration implying the following one:
+   noselect ks1_2:key; mess(stS[],*ks1_2).
+Starting query not attacker(TEK4[])
+RESULT not attacker(TEK4[]) is true.
+-- Query not attacker(Ksa3[]) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Termination warning: Selecting an hypothesis matching the conclusion.
+In case of non-termination, try a noselect declaration implying the following one:
+   noselect ks1_2:key; mess(stS[],*ks1_2).
+Starting query not attacker(Ksa3[])
+RESULT not attacker(Ksa3[]) is true.
+-- Query not attacker(TEK2[]) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Termination warning: Selecting an hypothesis matching the conclusion.
+In case of non-termination, try a noselect declaration implying the following one:
+   noselect ks1_2:key; mess(stS[],*ks1_2).
+Starting query not attacker(TEK2[])
+goal reachable: attacker(TEK2[])
+
+Derivation:
+
+1. The message TEK2[] may be sent to the attacker at output {64}.
+attacker(TEK2[]).
+
+2. By 1, attacker(TEK2[]).
+The goal is reached, represented in the following fact:
+attacker(TEK2[]).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = k12 at {60}
+
+out(c, ~M_1) with ~M_1 = k5 at {61}
+
+out(c, ~M_2) with ~M_2 = k2 at {62}
+
+out(c, ~M_3) with ~M_3 = Ksa2 at {63}
+
+out(c, ~M_4) with ~M_4 = TEK2 at {64}
+
+out(c, ~M_5) with ~M_5 = skF at {65}
+
+out(c, ~M_6) with ~M_6 = pk(skG) at {1}
+
+out(c, ~M_7) with ~M_7 = pk(skF) at {2}
+
+event SendG(e1,TEK1) at {3}
+
+out(c, ~M_8) with ~M_8 = senc((tReg,e1,k7,k3,k1,Ksa1,TEK1),kA) at {4}
+
+out(c, ~M_9) with ~M_9 = senc((tReg,e1,k8,k3,k1,Ksa1,TEK1),kB) at {5}
+
+out(c, ~M_10) with ~M_10 = senc((tReg,e1,k9,k4,k1,Ksa1,TEK1),kC) at {6}
+
+out(c, ~M_11) with ~M_11 = senc((tReg,e1,k11,k5,k2,Ksa1,TEK1),kE) at {7}
+
+out(c, ~M_12) with ~M_12 = senc((tReg,e1,k12,k5,k2,Ksa1,TEK1),kF) at {8}
+
+out(c, ~M_13) with ~M_13 = senc((tReg,e1,k13,k6,k2,Ksa1,TEK1),kG) at {9}
+
+out(c, ~M_14) with ~M_14 = senc((tReg,e1,k14,k6,k2,Ksa1,TEK1),kH) at {10}
+
+event SendG(e2,TEK2) at {11}
+
+out(c, ~M_15) with ~M_15 = senc((tRekey,e2,Ksa2,TEK2),h(Ksa1,cW)) at {13}
+
+out(c, ~M_16) with ~M_16 = senc((tSA,e3,Ksa3),k1) at {14}
+
+out(c, ~M_17) with ~M_17 = senc((tSA,e3,Ksa3),k15) at {15}
+
+out(c, ~M_18) with ~M_18 = senc((tNode,k15),k6) at {16}
+
+out(c, ~M_19) with ~M_19 = senc((tNode,k15),k16) at {17}
+
+out(c, ~M_20) with ~M_20 = senc((tNode,k16),k11) at {18}
+
+event SendG(e3,TEK3) at {19}
+
+out(c, ~M_21) with ~M_21 = senc((tTEK,e3,TEK3),h(Ksa3,cW)) at {21}
+
+out(c, ~M_22) with ~M_22 = senc((tReg,e4,k10,k4,k1,Ksa4,TEK4),kD) at {22}
+
+event SendG(e4,TEK4) at {23}
+
+out(c, ~M_23) with ~M_23 = senc((tRekey,e4,Ksa4,TEK4),h(Ksa3,cW)) at {25}
+
+The attacker has the message ~M_4 = TEK2.
+A trace has been found.
+RESULT not attacker(TEK2[]) is false.
+-- Query event(InstallA(e_3,t_2)) ==> event(SendG(e_3,t_2)) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Termination warning: Selecting an hypothesis matching the conclusion.
+In case of non-termination, try a noselect declaration implying the following one:
+   noselect ks1_2:key; mess(stS[],*ks1_2).
+Starting query event(InstallA(e_3,t_2)) ==> event(SendG(e_3,t_2))
+goal reachable: attacker(e_3) && attacker(t_2) && b-event(SendG(e2[],TEK2[])) && b-event(SendG(e1[],TEK1[])) -> event(InstallA(e_3,t_2))
+
+Derivation:
+
+1. The event SendG(e1[],TEK1[]) may be executed at {3}.
+So the message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) may be sent to the attacker at output {4}.
+attacker(senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[])).
+
+2. The message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) that the attacker may have by 1 may be received at input {26}.
+So the message Ksa1[] may be sent on channel stS[] at output {31}.
+mess(stS[],Ksa1[]).
+
+3. The event SendG(e1[],TEK1[]) may be executed at {3}.
+The event SendG(e2[],TEK2[]) may be executed at {11}.
+So the message senc((tRekey,e2[],Ksa2[],TEK2[]),h(Ksa1[],cW)) may be sent to the attacker at output {13}.
+attacker(senc((tRekey,e2[],Ksa2[],TEK2[]),h(Ksa1[],cW))).
+
+4. The message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) that the attacker may have by 1 may be received at input {26}.
+The message Ksa1[] that may be sent on channel stS[] by 2 may be received at input {51}.
+The message senc((tRekey,e2[],Ksa2[],TEK2[]),h(Ksa1[],cW)) that the attacker may have by 3 may be received at input {52}.
+So the message Ksa2[] may be sent on channel stS[] at output {56}.
+mess(stS[],Ksa2[]).
+
+5. Using the function cW the attacker may obtain cW.
+attacker(cW).
+
+6. The message Ksa2[] may be sent to the attacker at output {63}.
+attacker(Ksa2[]).
+
+7. By 6, the attacker may know Ksa2[].
+By 5, the attacker may know cW.
+Using the function h the attacker may obtain h(Ksa2[],cW).
+attacker(h(Ksa2[],cW)).
+
+8. We assume as hypothesis that
+attacker(t_2).
+
+9. We assume as hypothesis that
+attacker(e_3).
+
+10. Using the function tTEK the attacker may obtain tTEK.
+attacker(tTEK).
+
+11. By 10, the attacker may know tTEK.
+By 9, the attacker may know e_3.
+By 8, the attacker may know t_2.
+Using the function 3-tuple the attacker may obtain (tTEK,e_3,t_2).
+attacker((tTEK,e_3,t_2)).
+
+12. By 11, the attacker may know (tTEK,e_3,t_2).
+By 7, the attacker may know h(Ksa2[],cW).
+Using the function senc the attacker may obtain senc((tTEK,e_3,t_2),h(Ksa2[],cW)).
+attacker(senc((tTEK,e_3,t_2),h(Ksa2[],cW))).
+
+13. The message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) that the attacker may have by 1 may be received at input {26}.
+The message Ksa2[] that may be sent on channel stS[] by 4 may be received at input {45}.
+The message senc((tTEK,e_3,t_2),h(Ksa2[],cW)) that the attacker may have by 12 may be received at input {46}.
+So event InstallA(e_3,t_2) may be executed at {48}.
+event(InstallA(e_3,t_2)).
+
+14. By 13, event(InstallA(e_3,t_2)).
+The goal is reached, represented in the following fact:
+event(InstallA(e_3,t_2)).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = k12 at {60}
+
+out(c, ~M_1) with ~M_1 = k5 at {61}
+
+out(c, ~M_2) with ~M_2 = k2 at {62}
+
+out(c, ~M_3) with ~M_3 = Ksa2 at {63}
+
+out(c, ~M_4) with ~M_4 = TEK2 at {64}
+
+out(c, ~M_5) with ~M_5 = skF at {65}
+
+out(c, ~M_6) with ~M_6 = pk(skG) at {1}
+
+out(c, ~M_7) with ~M_7 = pk(skF) at {2}
+
+event SendG(e1,TEK1) at {3}
+
+out(c, ~M_8) with ~M_8 = senc((tReg,e1,k7,k3,k1,Ksa1,TEK1),kA) at {4}
+
+out(c, ~M_9) with ~M_9 = senc((tReg,e1,k8,k3,k1,Ksa1,TEK1),kB) at {5}
+
+out(c, ~M_10) with ~M_10 = senc((tReg,e1,k9,k4,k1,Ksa1,TEK1),kC) at {6}
+
+out(c, ~M_11) with ~M_11 = senc((tReg,e1,k11,k5,k2,Ksa1,TEK1),kE) at {7}
+
+out(c, ~M_12) with ~M_12 = senc((tReg,e1,k12,k5,k2,Ksa1,TEK1),kF) at {8}
+
+out(c, ~M_13) with ~M_13 = senc((tReg,e1,k13,k6,k2,Ksa1,TEK1),kG) at {9}
+
+out(c, ~M_14) with ~M_14 = senc((tReg,e1,k14,k6,k2,Ksa1,TEK1),kH) at {10}
+
+event SendG(e2,TEK2) at {11}
+
+out(c, ~M_15) with ~M_15 = senc((tRekey,e2,Ksa2,TEK2),h(Ksa1,cW)) at {13}
+
+out(c, ~M_16) with ~M_16 = senc((tSA,e3,Ksa3),k1) at {14}
+
+out(c, ~M_17) with ~M_17 = senc((tSA,e3,Ksa3),k15) at {15}
+
+out(c, ~M_18) with ~M_18 = senc((tNode,k15),k6) at {16}
+
+out(c, ~M_19) with ~M_19 = senc((tNode,k15),k16) at {17}
+
+out(c, ~M_20) with ~M_20 = senc((tNode,k16),k11) at {18}
+
+in(c, ~M_8) with ~M_8 = senc((tReg,e1,k7,k3,k1,Ksa1,TEK1),kA) at {26}
+
+event InstallA(e1,TEK1) at {28}
+
+out(stS, Ksa1) at {31} received at {51} in copy a
+
+in(c, ~M_15) with ~M_15 = senc((tRekey,e2,Ksa2,TEK2),h(Ksa1,cW)) at {52} in copy a
+
+event InstallA(e2,TEK2) at {54} in copy a
+
+out(stS, Ksa2) at {56} in copy a received at {45} in copy a_1
+
+in(c, senc((tTEK,a_2,a_3),h(~M_3,cW))) with senc((tTEK,a_2,a_3),h(~M_3,cW)) = senc((tTEK,a_2,a_3),h(Ksa2,cW)) at {46} in copy a_1
+
+event InstallA(a_2,a_3) at {48} in copy a_1 (goal)
+
+The event InstallA(a_2,a_3) is executed at {48} in copy a_1.
+A trace has been found.
+RESULT event(InstallA(e_3,t_2)) ==> event(SendG(e_3,t_2)) is false.
+-- Query not event(InstallA(e4[],TEK4[])) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Termination warning: Selecting an hypothesis matching the conclusion.
+In case of non-termination, try a noselect declaration implying the following one:
+   noselect ks1_2:key; mess(stS[],*ks1_2).
+Starting query not event(InstallA(e4[],TEK4[]))
+goal reachable: event(InstallA(e4[],TEK4[]))
+
+Derivation:
+
+1. The message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) may be sent to the attacker at output {4}.
+attacker(senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[])).
+
+2. The message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) that the attacker may have by 1 may be received at input {26}.
+So the message k1[] may be sent on channel stR[] at output {30}.
+mess(stR[],k1[]).
+
+3. The message senc((tSA,e3[],Ksa3[]),k1[]) may be sent to the attacker at output {14}.
+attacker(senc((tSA,e3[],Ksa3[]),k1[])).
+
+4. The message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) that the attacker may have by 1 may be received at input {26}.
+The message k1[] that may be sent on channel stR[] by 2 may be received at input {39}.
+The message senc((tSA,e3[],Ksa3[]),k1[]) that the attacker may have by 3 may be received at input {40}.
+So the message Ksa3[] may be sent on channel stS[] at output {43}.
+mess(stS[],Ksa3[]).
+
+5. The message senc((tRekey,e4[],Ksa4[],TEK4[]),h(Ksa3[],cW)) may be sent to the attacker at output {25}.
+attacker(senc((tRekey,e4[],Ksa4[],TEK4[]),h(Ksa3[],cW))).
+
+6. The message senc((tReg,e1[],k7[],k3[],k1[],Ksa1[],TEK1[]),kA[]) that the attacker may have by 1 may be received at input {26}.
+The message Ksa3[] that may be sent on channel stS[] by 4 may be received at input {51}.
+The message senc((tRekey,e4[],Ksa4[],TEK4[]),h(Ksa3[],cW)) that the attacker may have by 5 may be received at input {52}.
+So event InstallA(e4[],TEK4[]) may be executed at {54}.
+event(InstallA(e4[],TEK4[])).
+
+7. By 6, event(InstallA(e4[],TEK4[])).
+The goal is reached, represented in the following fact:
+event(InstallA(e4[],TEK4[])).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = k12 at {60}
+
+out(c, ~M_1) with ~M_1 = k5 at {61}
+
+out(c, ~M_2) with ~M_2 = k2 at {62}
+
+out(c, ~M_3) with ~M_3 = Ksa2 at {63}
+
+out(c, ~M_4) with ~M_4 = TEK2 at {64}
+
+out(c, ~M_5) with ~M_5 = skF at {65}
+
+out(c, ~M_6) with ~M_6 = pk(skG) at {1}
+
+out(c, ~M_7) with ~M_7 = pk(skF) at {2}
+
+event SendG(e1,TEK1) at {3}
+
+out(c, ~M_8) with ~M_8 = senc((tReg,e1,k7,k3,k1,Ksa1,TEK1),kA) at {4}
+
+out(c, ~M_9) with ~M_9 = senc((tReg,e1,k8,k3,k1,Ksa1,TEK1),kB) at {5}
+
+out(c, ~M_10) with ~M_10 = senc((tReg,e1,k9,k4,k1,Ksa1,TEK1),kC) at {6}
+
+out(c, ~M_11) with ~M_11 = senc((tReg,e1,k11,k5,k2,Ksa1,TEK1),kE) at {7}
+
+out(c, ~M_12) with ~M_12 = senc((tReg,e1,k12,k5,k2,Ksa1,TEK1),kF) at {8}
+
+out(c, ~M_13) with ~M_13 = senc((tReg,e1,k13,k6,k2,Ksa1,TEK1),kG) at {9}
+
+out(c, ~M_14) with ~M_14 = senc((tReg,e1,k14,k6,k2,Ksa1,TEK1),kH) at {10}
+
+event SendG(e2,TEK2) at {11}
+
+out(c, ~M_15) with ~M_15 = senc((tRekey,e2,Ksa2,TEK2),h(Ksa1,cW)) at {13}
+
+out(c, ~M_16) with ~M_16 = senc((tSA,e3,Ksa3),k1) at {14}
+
+out(c, ~M_17) with ~M_17 = senc((tSA,e3,Ksa3),k15) at {15}
+
+out(c, ~M_18) with ~M_18 = senc((tNode,k15),k6) at {16}
+
+out(c, ~M_19) with ~M_19 = senc((tNode,k15),k16) at {17}
+
+out(c, ~M_20) with ~M_20 = senc((tNode,k16),k11) at {18}
+
+event SendG(e3,TEK3) at {19}
+
+out(c, ~M_21) with ~M_21 = senc((tTEK,e3,TEK3),h(Ksa3,cW)) at {21}
+
+out(c, ~M_22) with ~M_22 = senc((tReg,e4,k10,k4,k1,Ksa4,TEK4),kD) at {22}
+
+event SendG(e4,TEK4) at {23}
+
+out(c, ~M_23) with ~M_23 = senc((tRekey,e4,Ksa4,TEK4),h(Ksa3,cW)) at {25}
+
+in(c, ~M_8) with ~M_8 = senc((tReg,e1,k7,k3,k1,Ksa1,TEK1),kA) at {26}
+
+event InstallA(e1,TEK1) at {28}
+
+out(stR, k1) at {30} received at {39} in copy a
+
+in(c, ~M_16) with ~M_16 = senc((tSA,e3,Ksa3),k1) at {40} in copy a
+
+out(stS, Ksa3) at {43} in copy a received at {51} in copy a_1
+
+in(c, ~M_23) with ~M_23 = senc((tRekey,e4,Ksa4,TEK4),h(Ksa3,cW)) at {52} in copy a_1
+
+event InstallA(e4,TEK4) at {54} in copy a_1 (goal)
+
+The event InstallA(e4,TEK4) is executed at {54} in copy a_1.
+A trace has been found.
+RESULT not event(InstallA(e4[],TEK4[])) is false.
+-- Query not event(InstallD(e4[],TEK4[])) in process 0.
+Translating the process into Horn clauses...
+Completing...
+Termination warning: Selecting an hypothesis matching the conclusion.
+In case of non-termination, try a noselect declaration implying the following one:
+   noselect ks1_2:key; mess(stS[],*ks1_2).
+Starting query not event(InstallD(e4[],TEK4[]))
+goal reachable: event(InstallD(e4[],TEK4[]))
+
+Derivation:
+
+1. The message senc((tReg,e4[],k10[],k4[],k1[],Ksa4[],TEK4[]),kD[]) may be sent to the attacker at output {22}.
+attacker(senc((tReg,e4[],k10[],k4[],k1[],Ksa4[],TEK4[]),kD[])).
+
+2. The message senc((tReg,e4[],k10[],k4[],k1[],Ksa4[],TEK4[]),kD[]) that the attacker may have by 1 may be received at input {57}.
+So event InstallD(e4[],TEK4[]) may be executed at {59}.
+event(InstallD(e4[],TEK4[])).
+
+3. By 2, event(InstallD(e4[],TEK4[])).
+The goal is reached, represented in the following fact:
+event(InstallD(e4[],TEK4[])).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = k12 at {60}
+
+out(c, ~M_1) with ~M_1 = k5 at {61}
+
+out(c, ~M_2) with ~M_2 = k2 at {62}
+
+out(c, ~M_3) with ~M_3 = Ksa2 at {63}
+
+out(c, ~M_4) with ~M_4 = TEK2 at {64}
+
+out(c, ~M_5) with ~M_5 = skF at {65}
+
+out(c, ~M_6) with ~M_6 = pk(skG) at {1}
+
+out(c, ~M_7) with ~M_7 = pk(skF) at {2}
+
+event SendG(e1,TEK1) at {3}
+
+out(c, ~M_8) with ~M_8 = senc((tReg,e1,k7,k3,k1,Ksa1,TEK1),kA) at {4}
+
+out(c, ~M_9) with ~M_9 = senc((tReg,e1,k8,k3,k1,Ksa1,TEK1),kB) at {5}
+
+out(c, ~M_10) with ~M_10 = senc((tReg,e1,k9,k4,k1,Ksa1,TEK1),kC) at {6}
+
+out(c, ~M_11) with ~M_11 = senc((tReg,e1,k11,k5,k2,Ksa1,TEK1),kE) at {7}
+
+out(c, ~M_12) with ~M_12 = senc((tReg,e1,k12,k5,k2,Ksa1,TEK1),kF) at {8}
+
+out(c, ~M_13) with ~M_13 = senc((tReg,e1,k13,k6,k2,Ksa1,TEK1),kG) at {9}
+
+out(c, ~M_14) with ~M_14 = senc((tReg,e1,k14,k6,k2,Ksa1,TEK1),kH) at {10}
+
+event SendG(e2,TEK2) at {11}
+
+out(c, ~M_15) with ~M_15 = senc((tRekey,e2,Ksa2,TEK2),h(Ksa1,cW)) at {13}
+
+out(c, ~M_16) with ~M_16 = senc((tSA,e3,Ksa3),k1) at {14}
+
+out(c, ~M_17) with ~M_17 = senc((tSA,e3,Ksa3),k15) at {15}
+
+out(c, ~M_18) with ~M_18 = senc((tNode,k15),k6) at {16}
+
+out(c, ~M_19) with ~M_19 = senc((tNode,k15),k16) at {17}
+
+out(c, ~M_20) with ~M_20 = senc((tNode,k16),k11) at {18}
+
+event SendG(e3,TEK3) at {19}
+
+out(c, ~M_21) with ~M_21 = senc((tTEK,e3,TEK3),h(Ksa3,cW)) at {21}
+
+out(c, ~M_22) with ~M_22 = senc((tReg,e4,k10,k4,k1,Ksa4,TEK4),kD) at {22}
+
+event SendG(e4,TEK4) at {23}
+
+out(c, ~M_23) with ~M_23 = senc((tRekey,e4,Ksa4,TEK4),h(Ksa3,cW)) at {25}
+
+in(c, ~M_22) with ~M_22 = senc((tReg,e4,k10,k4,k1,Ksa4,TEK4),kD) at {57}
+
+event InstallD(e4,TEK4) at {59} (goal)
+
+The event InstallD(e4,TEK4) is executed at {59}.
+A trace has been found.
+RESULT not event(InstallD(e4[],TEK4[])) is false.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query not attacker(TEK3[]) is true.
+
+Query not attacker(TEK4[]) is true.
+
+Query not attacker(Ksa3[]) is true.
+
+Query not attacker(TEK2[]) is false.
+
+Query event(InstallA(e_3,t_2)) ==> event(SendG(e_3,t_2)) is false.
+
+Query not event(InstallA(e4[],TEK4[])) is false.
+
+Query not event(InstallD(e4[],TEK4[])) is false.
+
+--------------------------------------------------------------
+
+# model=M_GIKEv2_implicit.pv start=2026-12-20T19:48:14Z end=2026-12-20T19:48:15Z rc=0
+# model_sha256=3ea95ccd8c397d821d5164df3ad1daea6f26c4664c84f9fd941de1f21502571c
+# tool=proverif 2.05 (docker koenyskout/proverif:version2.05)

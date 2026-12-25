@@ -1,0 +1,5 @@
+# Fresh reproduction output (compare against expected/); never committed.
+/out/
+
+# keep the committed reference prover logs under expected/
+!expected/**/*.log

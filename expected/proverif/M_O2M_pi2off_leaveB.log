@@ -1,0 +1,797 @@
+Process 0 (that is, the initial process):
+(
+    {1}out(c, pk(skK));
+    {2}out(c, senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)));
+    {3}out(c, senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)));
+    {4}let m: bitstring = senc((tRekey,e2,K2),kr) in
+    {5}out(c, (m,sign(m,skK)));
+    {6}out(c, senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)));
+    {7}let m_1: bitstring = senc((tRekey,e3,K3),kr) in
+    {8}out(c, (m_1,sign(m_1,skK)));
+    {9}let m_2: bitstring = senc((tNode,k1d),ctxA) in
+    {10}out(c, (m_2,sign(m_2,skK)));
+    {11}let m_3: bitstring = senc((tRoot,krd),k1d) in
+    {12}out(c, (m_3,sign(m_3,skK)));
+    {13}let m_4: bitstring = senc((tRoot,krd),k2) in
+    {14}out(c, (m_4,sign(m_4,skK)));
+    {15}let m_5: bitstring = senc((tRekey,e4,K4),krd) in
+    {16}out(c, (m_5,sign(m_5,skK)));
+    {17}let m_6: bitstring = senc((tRekey,e5,K5),krd) in
+    {18}out(c, (m_6,sign(m_6,skK)))
+) | (
+    {19}let ctx: key = ctxA in
+    {20}let n: bitstring = nA in
+    {21}let pos: bitstring = tNode in
+    {22}in(c, m_7: bitstring);
+    {23}let (=tJoin,e0: bitstring,kn0: key,kr0: key,K0: key) = sdec(m_7,h(ctx,n)) in
+    (
+        {24}!
+        {25}in(c, (m1: bitstring,s1: bitstring));
+        {26}if (checksign(s1,pk(skK)) = m1) then
+        {27}let (=tNode,kn: key) = sdec(m1,ctx) in
+        {28}!
+        {29}in(c, (m2: bitstring,s2: bitstring));
+        {30}if (checksign(s2,pk(skK)) = m2) then
+        {31}let (=tRoot,krx: key) = sdec(m2,kn) in
+        {32}!
+        {33}in(c, (m3: bitstring,s3: bitstring));
+        {34}if (checksign(s3,pk(skK)) = m3) then
+        {35}let (=tRekey,e: bitstring,K: key) = sdec(m3,krx) in
+        {36}if (pos = tNode) then
+            {37}event InstallA(e,K)
+        else
+            {38}event InstallC(e,K)
+    ) | (
+        {39}!
+        {40}in(c, (m2_1: bitstring,s2_1: bitstring));
+        {41}if (checksign(s2_1,pk(skK)) = m2_1) then
+        {42}let (=tRoot,krx_1: key) = sdec(m2_1,kn0) in
+        {43}!
+        {44}in(c, (m3_1: bitstring,s3_1: bitstring));
+        {45}if (checksign(s3_1,pk(skK)) = m3_1) then
+        {46}let (=tRekey,e_1: bitstring,K_1: key) = sdec(m3_1,krx_1) in
+        {47}if (pos = tNode) then
+            {48}event InstallA(e_1,K_1)
+        else
+            {49}event InstallC(e_1,K_1)
+    ) | (
+        {50}!
+        {51}in(c, (m3_2: bitstring,s3_2: bitstring));
+        {52}if (checksign(s3_2,pk(skK)) = m3_2) then
+        {53}let (=tRekey,e_2: bitstring,K_2: key) = sdec(m3_2,kr0) in
+        {54}if (pos = tNode) then
+            {55}event InstallA(e_2,K_2)
+        else
+            {56}event InstallC(e_2,K_2)
+    )
+) | (
+    {57}let ctx_1: key = ctxC in
+    {58}let n_1: bitstring = nC in
+    {59}let pos_1: bitstring = tRoot in
+    {60}in(c, m_8: bitstring);
+    {61}let (=tJoin,e0_1: bitstring,kn0_1: key,kr0_1: key,K0_1: key) = sdec(m_8,h(ctx_1,n_1)) in
+    (
+        {62}!
+        {63}in(c, (m1_1: bitstring,s1_1: bitstring));
+        {64}if (checksign(s1_1,pk(skK)) = m1_1) then
+        {65}let (=tNode,kn_1: key) = sdec(m1_1,ctx_1) in
+        {66}!
+        {67}in(c, (m2_2: bitstring,s2_2: bitstring));
+        {68}if (checksign(s2_2,pk(skK)) = m2_2) then
+        {69}let (=tRoot,krx_2: key) = sdec(m2_2,kn_1) in
+        {70}!
+        {71}in(c, (m3_3: bitstring,s3_3: bitstring));
+        {72}if (checksign(s3_3,pk(skK)) = m3_3) then
+        {73}let (=tRekey,e_3: bitstring,K_3: key) = sdec(m3_3,krx_2) in
+        {74}if (pos_1 = tNode) then
+            {75}event InstallA(e_3,K_3)
+        else
+            {76}event InstallC(e_3,K_3)
+    ) | (
+        {77}!
+        {78}in(c, (m2_3: bitstring,s2_3: bitstring));
+        {79}if (checksign(s2_3,pk(skK)) = m2_3) then
+        {80}let (=tRoot,krx_3: key) = sdec(m2_3,kn0_1) in
+        {81}!
+        {82}in(c, (m3_4: bitstring,s3_4: bitstring));
+        {83}if (checksign(s3_4,pk(skK)) = m3_4) then
+        {84}let (=tRekey,e_4: bitstring,K_4: key) = sdec(m3_4,krx_3) in
+        {85}if (pos_1 = tNode) then
+            {86}event InstallA(e_4,K_4)
+        else
+            {87}event InstallC(e_4,K_4)
+    ) | (
+        {88}!
+        {89}in(c, (m3_5: bitstring,s3_5: bitstring));
+        {90}if (checksign(s3_5,pk(skK)) = m3_5) then
+        {91}let (=tRekey,e_5: bitstring,K_5: key) = sdec(m3_5,kr0_1) in
+        {92}if (pos_1 = tNode) then
+            {93}event InstallA(e_5,K_5)
+        else
+            {94}event InstallC(e_5,K_5)
+    )
+) | (
+    {95}out(c, ctxB);
+    {96}out(c, k1);
+    {97}out(c, kr);
+    {98}out(c, K3)
+) | (
+    {99}phase 1;
+    {100}out(c, ctxA);
+    {101}out(c, k1d);
+    {102}out(c, krd);
+    {103}out(c, K5)
+)
+
+--  Process 1 (that is, process 0, with let moved downwards):
+(
+    {1}out(c, pk(skK));
+    {2}out(c, senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)));
+    {3}out(c, senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)));
+    {4}let m: bitstring = senc((tRekey,e2,K2),kr) in
+    {5}out(c, (m,sign(m,skK)));
+    {6}out(c, senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)));
+    {7}let m_1: bitstring = senc((tRekey,e3,K3),kr) in
+    {8}out(c, (m_1,sign(m_1,skK)));
+    {9}let m_2: bitstring = senc((tNode,k1d),ctxA) in
+    {10}out(c, (m_2,sign(m_2,skK)));
+    {11}let m_3: bitstring = senc((tRoot,krd),k1d) in
+    {12}out(c, (m_3,sign(m_3,skK)));
+    {13}let m_4: bitstring = senc((tRoot,krd),k2) in
+    {14}out(c, (m_4,sign(m_4,skK)));
+    {15}let m_5: bitstring = senc((tRekey,e4,K4),krd) in
+    {16}out(c, (m_5,sign(m_5,skK)));
+    {17}let m_6: bitstring = senc((tRekey,e5,K5),krd) in
+    {18}out(c, (m_6,sign(m_6,skK)))
+) | (
+    {22}in(c, m_7: bitstring);
+    {20}let n: bitstring = nA in
+    {19}let ctx: key = ctxA in
+    {23}let (=tJoin,e0: bitstring,kn0: key,kr0: key,K0: key) = sdec(m_7,h(ctx,n)) in
+    {21}let pos: bitstring = tNode in
+    (
+        {24}!
+        {25}in(c, (m1: bitstring,s1: bitstring));
+        {26}if (checksign(s1,pk(skK)) = m1) then
+        {27}let (=tNode,kn: key) = sdec(m1,ctx) in
+        {28}!
+        {29}in(c, (m2: bitstring,s2: bitstring));
+        {30}if (checksign(s2,pk(skK)) = m2) then
+        {31}let (=tRoot,krx: key) = sdec(m2,kn) in
+        {32}!
+        {33}in(c, (m3: bitstring,s3: bitstring));
+        {34}if (checksign(s3,pk(skK)) = m3) then
+        {35}let (=tRekey,e: bitstring,K: key) = sdec(m3,krx) in
+        {36}if (pos = tNode) then
+            {37}event InstallA(e,K)
+        else
+            {38}event InstallC(e,K)
+    ) | (
+        {39}!
+        {40}in(c, (m2_1: bitstring,s2_1: bitstring));
+        {41}if (checksign(s2_1,pk(skK)) = m2_1) then
+        {42}let (=tRoot,krx_1: key) = sdec(m2_1,kn0) in
+        {43}!
+        {44}in(c, (m3_1: bitstring,s3_1: bitstring));
+        {45}if (checksign(s3_1,pk(skK)) = m3_1) then
+        {46}let (=tRekey,e_1: bitstring,K_1: key) = sdec(m3_1,krx_1) in
+        {47}if (pos = tNode) then
+            {48}event InstallA(e_1,K_1)
+        else
+            {49}event InstallC(e_1,K_1)
+    ) | (
+        {50}!
+        {51}in(c, (m3_2: bitstring,s3_2: bitstring));
+        {52}if (checksign(s3_2,pk(skK)) = m3_2) then
+        {53}let (=tRekey,e_2: bitstring,K_2: key) = sdec(m3_2,kr0) in
+        {54}if (pos = tNode) then
+            {55}event InstallA(e_2,K_2)
+        else
+            {56}event InstallC(e_2,K_2)
+    )
+) | (
+    {60}in(c, m_8: bitstring);
+    {58}let n_1: bitstring = nC in
+    {57}let ctx_1: key = ctxC in
+    {61}let (=tJoin,e0_1: bitstring,kn0_1: key,kr0_1: key,K0_1: key) = sdec(m_8,h(ctx_1,n_1)) in
+    {59}let pos_1: bitstring = tRoot in
+    (
+        {62}!
+        {63}in(c, (m1_1: bitstring,s1_1: bitstring));
+        {64}if (checksign(s1_1,pk(skK)) = m1_1) then
+        {65}let (=tNode,kn_1: key) = sdec(m1_1,ctx_1) in
+        {66}!
+        {67}in(c, (m2_2: bitstring,s2_2: bitstring));
+        {68}if (checksign(s2_2,pk(skK)) = m2_2) then
+        {69}let (=tRoot,krx_2: key) = sdec(m2_2,kn_1) in
+        {70}!
+        {71}in(c, (m3_3: bitstring,s3_3: bitstring));
+        {72}if (checksign(s3_3,pk(skK)) = m3_3) then
+        {73}let (=tRekey,e_3: bitstring,K_3: key) = sdec(m3_3,krx_2) in
+        {74}if (pos_1 = tNode) then
+            {75}event InstallA(e_3,K_3)
+        else
+            {76}event InstallC(e_3,K_3)
+    ) | (
+        {77}!
+        {78}in(c, (m2_3: bitstring,s2_3: bitstring));
+        {79}if (checksign(s2_3,pk(skK)) = m2_3) then
+        {80}let (=tRoot,krx_3: key) = sdec(m2_3,kn0_1) in
+        {81}!
+        {82}in(c, (m3_4: bitstring,s3_4: bitstring));
+        {83}if (checksign(s3_4,pk(skK)) = m3_4) then
+        {84}let (=tRekey,e_4: bitstring,K_4: key) = sdec(m3_4,krx_3) in
+        {85}if (pos_1 = tNode) then
+            {86}event InstallA(e_4,K_4)
+        else
+            {87}event InstallC(e_4,K_4)
+    ) | (
+        {88}!
+        {89}in(c, (m3_5: bitstring,s3_5: bitstring));
+        {90}if (checksign(s3_5,pk(skK)) = m3_5) then
+        {91}let (=tRekey,e_5: bitstring,K_5: key) = sdec(m3_5,kr0_1) in
+        {92}if (pos_1 = tNode) then
+            {93}event InstallA(e_5,K_5)
+        else
+            {94}event InstallC(e_5,K_5)
+    )
+) | (
+    {95}out(c, ctxB);
+    {96}out(c, k1);
+    {97}out(c, kr);
+    {98}out(c, K3)
+) | (
+    {99}phase 1;
+    {100}out(c, ctxA);
+    {101}out(c, k1d);
+    {102}out(c, krd);
+    {103}out(c, K5)
+)
+
+-- Query not attacker(K4[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker(K4[])
+RESULT not attacker(K4[]) is true.
+-- Query not attacker(K5[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker(K5[])
+RESULT not attacker(K5[]) is true.
+-- Query not attacker(K1[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker(K1[])
+RESULT not attacker(K1[]) is true.
+-- Query not attacker(K3[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker(K3[])
+goal reachable: attacker(K3[])
+
+Derivation:
+
+1. The message K3[] may be sent to the attacker at output {98}.
+attacker(K3[]).
+
+2. By 1, attacker(K3[]).
+The goal is reached, represented in the following fact:
+attacker(K3[]).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {95}
+
+out(c, ~M_1) with ~M_1 = k1 at {96}
+
+out(c, ~M_2) with ~M_2 = kr at {97}
+
+out(c, ~M_3) with ~M_3 = K3 at {98}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRekey,e2,K2),kr), ~M_8 = sign(senc((tRekey,e2,K2),kr),skK) at {5}
+
+out(c, ~M_9) with ~M_9 = senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)) at {6}
+
+out(c, (~M_10,~M_11)) with ~M_10 = senc((tRekey,e3,K3),kr), ~M_11 = sign(senc((tRekey,e3,K3),kr),skK) at {8}
+
+out(c, (~M_12,~M_13)) with ~M_12 = senc((tNode,k1d),ctxA), ~M_13 = sign(senc((tNode,k1d),ctxA),skK) at {10}
+
+out(c, (~M_14,~M_15)) with ~M_14 = senc((tRoot,krd),k1d), ~M_15 = sign(senc((tRoot,krd),k1d),skK) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,krd),k2), ~M_17 = sign(senc((tRoot,krd),k2),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRekey,e4,K4),krd), ~M_19 = sign(senc((tRekey,e4,K4),krd),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {18}
+
+The attacker has the message ~M_3 = K3.
+A trace has been found.
+RESULT not attacker(K3[]) is false.
+-- Query not attacker_p1(K1[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker_p1(K1[])
+goal reachable: attacker_p1(K1[])
+
+Derivation:
+
+1. The attacker initially knows nA[] in phase 1.
+attacker_p1(nA[]).
+
+2. The message ctxA[] may be sent to the attacker in phase 1 at output {100}.
+attacker_p1(ctxA[]).
+
+3. By 2, the attacker may know ctxA[] in phase 1.
+By 1, the attacker may know nA[] in phase 1.
+Using the function h the attacker may obtain h(ctxA[],nA[]) in phase 1.
+attacker_p1(h(ctxA[],nA[])).
+
+4. The message senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[])) may be sent to the attacker at output {2}.
+attacker(senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[]))).
+
+5. By 4, the attacker may know senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[])).
+So the attacker may know senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[])) in phase 1.
+attacker_p1(senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[]))).
+
+6. By 5, the attacker may know senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[])) in phase 1.
+By 3, the attacker may know h(ctxA[],nA[]) in phase 1.
+Using the function sdec the attacker may obtain (tJoin,e1[],k1[],kr[],K1[]) in phase 1.
+attacker_p1((tJoin,e1[],k1[],kr[],K1[])).
+
+7. By 6, the attacker may know (tJoin,e1[],k1[],kr[],K1[]) in phase 1.
+Using the function 5-proj-5-tuple the attacker may obtain K1[] in phase 1.
+attacker_p1(K1[]).
+
+8. By 7, attacker_p1(K1[]).
+The goal is reached, represented in the following fact:
+attacker_p1(K1[]).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {95}
+
+out(c, ~M_1) with ~M_1 = k1 at {96}
+
+out(c, ~M_2) with ~M_2 = kr at {97}
+
+out(c, ~M_3) with ~M_3 = K3 at {98}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRekey,e2,K2),kr), ~M_8 = sign(senc((tRekey,e2,K2),kr),skK) at {5}
+
+out(c, ~M_9) with ~M_9 = senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)) at {6}
+
+out(c, (~M_10,~M_11)) with ~M_10 = senc((tRekey,e3,K3),kr), ~M_11 = sign(senc((tRekey,e3,K3),kr),skK) at {8}
+
+out(c, (~M_12,~M_13)) with ~M_12 = senc((tNode,k1d),ctxA), ~M_13 = sign(senc((tNode,k1d),ctxA),skK) at {10}
+
+out(c, (~M_14,~M_15)) with ~M_14 = senc((tRoot,krd),k1d), ~M_15 = sign(senc((tRoot,krd),k1d),skK) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,krd),k2), ~M_17 = sign(senc((tRoot,krd),k2),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRekey,e4,K4),krd), ~M_19 = sign(senc((tRekey,e4,K4),krd),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {18}
+
+out(c, ~M_22) with ~M_22 = ctxA at {100}
+
+out(c, ~M_23) with ~M_23 = k1d at {101}
+
+out(c, ~M_24) with ~M_24 = krd at {102}
+
+out(c, ~M_25) with ~M_25 = K5 at {103}
+
+The attacker has the message 5-proj-5-tuple(sdec(~M_5,h(~M_22,nA))) = K1 in phase 1.
+A trace has been found.
+RESULT not attacker_p1(K1[]) is false.
+-- Query not attacker_p1(K2[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker_p1(K2[])
+goal reachable: attacker_p1(K2[])
+
+Derivation:
+
+1. The message kr[] may be sent to the attacker at output {97}.
+attacker(kr[]).
+
+2. The message (senc((tRekey,e2[],K2[]),kr[]),sign(senc((tRekey,e2[],K2[]),kr[]),skK[])) may be sent to the attacker at output {5}.
+attacker((senc((tRekey,e2[],K2[]),kr[]),sign(senc((tRekey,e2[],K2[]),kr[]),skK[]))).
+
+3. By 2, the attacker may know (senc((tRekey,e2[],K2[]),kr[]),sign(senc((tRekey,e2[],K2[]),kr[]),skK[])).
+Using the function 1-proj-2-tuple the attacker may obtain senc((tRekey,e2[],K2[]),kr[]).
+attacker(senc((tRekey,e2[],K2[]),kr[])).
+
+4. By 3, the attacker may know senc((tRekey,e2[],K2[]),kr[]).
+By 1, the attacker may know kr[].
+Using the function sdec the attacker may obtain (tRekey,e2[],K2[]).
+attacker((tRekey,e2[],K2[])).
+
+5. By 4, the attacker may know (tRekey,e2[],K2[]).
+Using the function 3-proj-3-tuple the attacker may obtain K2[].
+attacker(K2[]).
+
+6. By 5, the attacker may know K2[].
+So the attacker may know K2[] in phase 1.
+attacker_p1(K2[]).
+
+7. By 6, attacker_p1(K2[]).
+The goal is reached, represented in the following fact:
+attacker_p1(K2[]).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {95}
+
+out(c, ~M_1) with ~M_1 = k1 at {96}
+
+out(c, ~M_2) with ~M_2 = kr at {97}
+
+out(c, ~M_3) with ~M_3 = K3 at {98}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRekey,e2,K2),kr), ~M_8 = sign(senc((tRekey,e2,K2),kr),skK) at {5}
+
+out(c, ~M_9) with ~M_9 = senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)) at {6}
+
+out(c, (~M_10,~M_11)) with ~M_10 = senc((tRekey,e3,K3),kr), ~M_11 = sign(senc((tRekey,e3,K3),kr),skK) at {8}
+
+out(c, (~M_12,~M_13)) with ~M_12 = senc((tNode,k1d),ctxA), ~M_13 = sign(senc((tNode,k1d),ctxA),skK) at {10}
+
+out(c, (~M_14,~M_15)) with ~M_14 = senc((tRoot,krd),k1d), ~M_15 = sign(senc((tRoot,krd),k1d),skK) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,krd),k2), ~M_17 = sign(senc((tRoot,krd),k2),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRekey,e4,K4),krd), ~M_19 = sign(senc((tRekey,e4,K4),krd),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {18}
+
+The attacker has the message 3-proj-3-tuple(sdec(~M_7,~M_2)) = K2 in phase 1.
+A trace has been found.
+RESULT not attacker_p1(K2[]) is false.
+-- Query not attacker_p1(K4[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker_p1(K4[])
+goal reachable: attacker_p1(K4[])
+
+Derivation:
+
+1. The message krd[] may be sent to the attacker in phase 1 at output {102}.
+attacker_p1(krd[]).
+
+2. The message (senc((tRekey,e4[],K4[]),krd[]),sign(senc((tRekey,e4[],K4[]),krd[]),skK[])) may be sent to the attacker at output {16}.
+attacker((senc((tRekey,e4[],K4[]),krd[]),sign(senc((tRekey,e4[],K4[]),krd[]),skK[]))).
+
+3. By 2, the attacker may know (senc((tRekey,e4[],K4[]),krd[]),sign(senc((tRekey,e4[],K4[]),krd[]),skK[])).
+Using the function 1-proj-2-tuple the attacker may obtain senc((tRekey,e4[],K4[]),krd[]).
+attacker(senc((tRekey,e4[],K4[]),krd[])).
+
+4. By 3, the attacker may know senc((tRekey,e4[],K4[]),krd[]).
+So the attacker may know senc((tRekey,e4[],K4[]),krd[]) in phase 1.
+attacker_p1(senc((tRekey,e4[],K4[]),krd[])).
+
+5. By 4, the attacker may know senc((tRekey,e4[],K4[]),krd[]) in phase 1.
+By 1, the attacker may know krd[] in phase 1.
+Using the function sdec the attacker may obtain (tRekey,e4[],K4[]) in phase 1.
+attacker_p1((tRekey,e4[],K4[])).
+
+6. By 5, the attacker may know (tRekey,e4[],K4[]) in phase 1.
+Using the function 3-proj-3-tuple the attacker may obtain K4[] in phase 1.
+attacker_p1(K4[]).
+
+7. By 6, attacker_p1(K4[]).
+The goal is reached, represented in the following fact:
+attacker_p1(K4[]).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {95}
+
+out(c, ~M_1) with ~M_1 = k1 at {96}
+
+out(c, ~M_2) with ~M_2 = kr at {97}
+
+out(c, ~M_3) with ~M_3 = K3 at {98}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRekey,e2,K2),kr), ~M_8 = sign(senc((tRekey,e2,K2),kr),skK) at {5}
+
+out(c, ~M_9) with ~M_9 = senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)) at {6}
+
+out(c, (~M_10,~M_11)) with ~M_10 = senc((tRekey,e3,K3),kr), ~M_11 = sign(senc((tRekey,e3,K3),kr),skK) at {8}
+
+out(c, (~M_12,~M_13)) with ~M_12 = senc((tNode,k1d),ctxA), ~M_13 = sign(senc((tNode,k1d),ctxA),skK) at {10}
+
+out(c, (~M_14,~M_15)) with ~M_14 = senc((tRoot,krd),k1d), ~M_15 = sign(senc((tRoot,krd),k1d),skK) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,krd),k2), ~M_17 = sign(senc((tRoot,krd),k2),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRekey,e4,K4),krd), ~M_19 = sign(senc((tRekey,e4,K4),krd),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {18}
+
+out(c, ~M_22) with ~M_22 = ctxA at {100}
+
+out(c, ~M_23) with ~M_23 = k1d at {101}
+
+out(c, ~M_24) with ~M_24 = krd at {102}
+
+out(c, ~M_25) with ~M_25 = K5 at {103}
+
+The attacker has the message 3-proj-3-tuple(sdec(~M_18,~M_24)) = K4 in phase 1.
+A trace has been found.
+RESULT not attacker_p1(K4[]) is false.
+-- Query not event(InstallA(e5[],K5[])) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 128 rules (74 with conclusion selected). Queue: 30 rules.
+Starting query not event(InstallA(e5[],K5[]))
+goal reachable: event(InstallA(e5[],K5[]))
+
+Derivation:
+
+1. The message senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[])) may be sent to the attacker at output {2}.
+attacker(senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[]))).
+
+2. The message (senc((tNode,k1d[]),ctxA[]),sign(senc((tNode,k1d[]),ctxA[]),skK[])) may be sent to the attacker at output {10}.
+attacker((senc((tNode,k1d[]),ctxA[]),sign(senc((tNode,k1d[]),ctxA[]),skK[]))).
+
+3. By 2, the attacker may know (senc((tNode,k1d[]),ctxA[]),sign(senc((tNode,k1d[]),ctxA[]),skK[])).
+Using the function 2-proj-2-tuple the attacker may obtain sign(senc((tNode,k1d[]),ctxA[]),skK[]).
+attacker(sign(senc((tNode,k1d[]),ctxA[]),skK[])).
+
+4. By 2, the attacker may know (senc((tNode,k1d[]),ctxA[]),sign(senc((tNode,k1d[]),ctxA[]),skK[])).
+Using the function 1-proj-2-tuple the attacker may obtain senc((tNode,k1d[]),ctxA[]).
+attacker(senc((tNode,k1d[]),ctxA[])).
+
+5. By 4, the attacker may know senc((tNode,k1d[]),ctxA[]).
+By 3, the attacker may know sign(senc((tNode,k1d[]),ctxA[]),skK[]).
+Using the function 2-tuple the attacker may obtain (senc((tNode,k1d[]),ctxA[]),sign(senc((tNode,k1d[]),ctxA[]),skK[])).
+attacker((senc((tNode,k1d[]),ctxA[]),sign(senc((tNode,k1d[]),ctxA[]),skK[]))).
+
+6. The message (senc((tRoot,krd[]),k1d[]),sign(senc((tRoot,krd[]),k1d[]),skK[])) may be sent to the attacker at output {12}.
+attacker((senc((tRoot,krd[]),k1d[]),sign(senc((tRoot,krd[]),k1d[]),skK[]))).
+
+7. By 6, the attacker may know (senc((tRoot,krd[]),k1d[]),sign(senc((tRoot,krd[]),k1d[]),skK[])).
+Using the function 2-proj-2-tuple the attacker may obtain sign(senc((tRoot,krd[]),k1d[]),skK[]).
+attacker(sign(senc((tRoot,krd[]),k1d[]),skK[])).
+
+8. By 6, the attacker may know (senc((tRoot,krd[]),k1d[]),sign(senc((tRoot,krd[]),k1d[]),skK[])).
+Using the function 1-proj-2-tuple the attacker may obtain senc((tRoot,krd[]),k1d[]).
+attacker(senc((tRoot,krd[]),k1d[])).
+
+9. By 8, the attacker may know senc((tRoot,krd[]),k1d[]).
+By 7, the attacker may know sign(senc((tRoot,krd[]),k1d[]),skK[]).
+Using the function 2-tuple the attacker may obtain (senc((tRoot,krd[]),k1d[]),sign(senc((tRoot,krd[]),k1d[]),skK[])).
+attacker((senc((tRoot,krd[]),k1d[]),sign(senc((tRoot,krd[]),k1d[]),skK[]))).
+
+10. The message (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])) may be sent to the attacker at output {18}.
+attacker((senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[]))).
+
+11. By 10, the attacker may know (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+Using the function 2-proj-2-tuple the attacker may obtain sign(senc((tRekey,e5[],K5[]),krd[]),skK[]).
+attacker(sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+
+12. By 10, the attacker may know (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+Using the function 1-proj-2-tuple the attacker may obtain senc((tRekey,e5[],K5[]),krd[]).
+attacker(senc((tRekey,e5[],K5[]),krd[])).
+
+13. By 12, the attacker may know senc((tRekey,e5[],K5[]),krd[]).
+By 11, the attacker may know sign(senc((tRekey,e5[],K5[]),krd[]),skK[]).
+Using the function 2-tuple the attacker may obtain (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+attacker((senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[]))).
+
+14. The message senc((tJoin,e1[],k1[],kr[],K1[]),h(ctxA[],nA[])) that the attacker may have by 1 may be received at input {22}.
+The message (senc((tNode,k1d[]),ctxA[]),sign(senc((tNode,k1d[]),ctxA[]),skK[])) that the attacker may have by 5 may be received at input {25}.
+The message (senc((tRoot,krd[]),k1d[]),sign(senc((tRoot,krd[]),k1d[]),skK[])) that the attacker may have by 9 may be received at input {29}.
+The message (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])) that the attacker may have by 13 may be received at input {33}.
+So event InstallA(e5[],K5[]) may be executed at {37}.
+event(InstallA(e5[],K5[])).
+
+15. By 14, event(InstallA(e5[],K5[])).
+The goal is reached, represented in the following fact:
+event(InstallA(e5[],K5[])).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {95}
+
+out(c, ~M_1) with ~M_1 = k1 at {96}
+
+out(c, ~M_2) with ~M_2 = kr at {97}
+
+out(c, ~M_3) with ~M_3 = K3 at {98}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRekey,e2,K2),kr), ~M_8 = sign(senc((tRekey,e2,K2),kr),skK) at {5}
+
+out(c, ~M_9) with ~M_9 = senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)) at {6}
+
+out(c, (~M_10,~M_11)) with ~M_10 = senc((tRekey,e3,K3),kr), ~M_11 = sign(senc((tRekey,e3,K3),kr),skK) at {8}
+
+out(c, (~M_12,~M_13)) with ~M_12 = senc((tNode,k1d),ctxA), ~M_13 = sign(senc((tNode,k1d),ctxA),skK) at {10}
+
+out(c, (~M_14,~M_15)) with ~M_14 = senc((tRoot,krd),k1d), ~M_15 = sign(senc((tRoot,krd),k1d),skK) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,krd),k2), ~M_17 = sign(senc((tRoot,krd),k2),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRekey,e4,K4),krd), ~M_19 = sign(senc((tRekey,e4,K4),krd),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {18}
+
+in(c, ~M_5) with ~M_5 = senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)) at {22}
+
+in(c, (~M_12,~M_13)) with ~M_12 = senc((tNode,k1d),ctxA), ~M_13 = sign(senc((tNode,k1d),ctxA),skK) at {25} in copy a
+
+in(c, (~M_14,~M_15)) with ~M_14 = senc((tRoot,krd),k1d), ~M_15 = sign(senc((tRoot,krd),k1d),skK) at {29} in copy a, a_1
+
+in(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {33} in copy a, a_1, a_2
+
+event InstallA(e5,K5) at {37} in copy a, a_1, a_2 (goal)
+
+The event InstallA(e5,K5) is executed at {37} in copy a, a_1, a_2.
+A trace has been found.
+RESULT not event(InstallA(e5[],K5[])) is false.
+-- Query not event(InstallC(e5[],K5[])) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 130 rules (74 with conclusion selected). Queue: 32 rules.
+Starting query not event(InstallC(e5[],K5[]))
+goal reachable: event(InstallC(e5[],K5[]))
+
+Derivation:
+
+1. The message senc((tJoin,e3[],k2[],kr[],K3[]),h(ctxC[],nC[])) may be sent to the attacker at output {6}.
+attacker(senc((tJoin,e3[],k2[],kr[],K3[]),h(ctxC[],nC[]))).
+
+2. The message (senc((tRoot,krd[]),k2[]),sign(senc((tRoot,krd[]),k2[]),skK[])) may be sent to the attacker at output {14}.
+attacker((senc((tRoot,krd[]),k2[]),sign(senc((tRoot,krd[]),k2[]),skK[]))).
+
+3. By 2, the attacker may know (senc((tRoot,krd[]),k2[]),sign(senc((tRoot,krd[]),k2[]),skK[])).
+Using the function 2-proj-2-tuple the attacker may obtain sign(senc((tRoot,krd[]),k2[]),skK[]).
+attacker(sign(senc((tRoot,krd[]),k2[]),skK[])).
+
+4. By 2, the attacker may know (senc((tRoot,krd[]),k2[]),sign(senc((tRoot,krd[]),k2[]),skK[])).
+Using the function 1-proj-2-tuple the attacker may obtain senc((tRoot,krd[]),k2[]).
+attacker(senc((tRoot,krd[]),k2[])).
+
+5. By 4, the attacker may know senc((tRoot,krd[]),k2[]).
+By 3, the attacker may know sign(senc((tRoot,krd[]),k2[]),skK[]).
+Using the function 2-tuple the attacker may obtain (senc((tRoot,krd[]),k2[]),sign(senc((tRoot,krd[]),k2[]),skK[])).
+attacker((senc((tRoot,krd[]),k2[]),sign(senc((tRoot,krd[]),k2[]),skK[]))).
+
+6. The message (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])) may be sent to the attacker at output {18}.
+attacker((senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[]))).
+
+7. By 6, the attacker may know (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+Using the function 2-proj-2-tuple the attacker may obtain sign(senc((tRekey,e5[],K5[]),krd[]),skK[]).
+attacker(sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+
+8. By 6, the attacker may know (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+Using the function 1-proj-2-tuple the attacker may obtain senc((tRekey,e5[],K5[]),krd[]).
+attacker(senc((tRekey,e5[],K5[]),krd[])).
+
+9. By 8, the attacker may know senc((tRekey,e5[],K5[]),krd[]).
+By 7, the attacker may know sign(senc((tRekey,e5[],K5[]),krd[]),skK[]).
+Using the function 2-tuple the attacker may obtain (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])).
+attacker((senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[]))).
+
+10. The message senc((tJoin,e3[],k2[],kr[],K3[]),h(ctxC[],nC[])) that the attacker may have by 1 may be received at input {60}.
+The message (senc((tRoot,krd[]),k2[]),sign(senc((tRoot,krd[]),k2[]),skK[])) that the attacker may have by 5 may be received at input {78}.
+The message (senc((tRekey,e5[],K5[]),krd[]),sign(senc((tRekey,e5[],K5[]),krd[]),skK[])) that the attacker may have by 9 may be received at input {82}.
+So event InstallC(e5[],K5[]) may be executed at {87}.
+event(InstallC(e5[],K5[])).
+
+11. By 10, event(InstallC(e5[],K5[])).
+The goal is reached, represented in the following fact:
+event(InstallC(e5[],K5[])).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+out(c, ~M) with ~M = ctxB at {95}
+
+out(c, ~M_1) with ~M_1 = k1 at {96}
+
+out(c, ~M_2) with ~M_2 = kr at {97}
+
+out(c, ~M_3) with ~M_3 = K3 at {98}
+
+out(c, ~M_4) with ~M_4 = pk(skK) at {1}
+
+out(c, ~M_5) with ~M_5 = senc((tJoin,e1,k1,kr,K1),h(ctxA,nA)) at {2}
+
+out(c, ~M_6) with ~M_6 = senc((tJoin,e2,k1,kr,K2),h(ctxB,nB)) at {3}
+
+out(c, (~M_7,~M_8)) with ~M_7 = senc((tRekey,e2,K2),kr), ~M_8 = sign(senc((tRekey,e2,K2),kr),skK) at {5}
+
+out(c, ~M_9) with ~M_9 = senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)) at {6}
+
+out(c, (~M_10,~M_11)) with ~M_10 = senc((tRekey,e3,K3),kr), ~M_11 = sign(senc((tRekey,e3,K3),kr),skK) at {8}
+
+out(c, (~M_12,~M_13)) with ~M_12 = senc((tNode,k1d),ctxA), ~M_13 = sign(senc((tNode,k1d),ctxA),skK) at {10}
+
+out(c, (~M_14,~M_15)) with ~M_14 = senc((tRoot,krd),k1d), ~M_15 = sign(senc((tRoot,krd),k1d),skK) at {12}
+
+out(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,krd),k2), ~M_17 = sign(senc((tRoot,krd),k2),skK) at {14}
+
+out(c, (~M_18,~M_19)) with ~M_18 = senc((tRekey,e4,K4),krd), ~M_19 = sign(senc((tRekey,e4,K4),krd),skK) at {16}
+
+out(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {18}
+
+in(c, ~M_9) with ~M_9 = senc((tJoin,e3,k2,kr,K3),h(ctxC,nC)) at {60}
+
+in(c, (~M_16,~M_17)) with ~M_16 = senc((tRoot,krd),k2), ~M_17 = sign(senc((tRoot,krd),k2),skK) at {78} in copy a
+
+in(c, (~M_20,~M_21)) with ~M_20 = senc((tRekey,e5,K5),krd), ~M_21 = sign(senc((tRekey,e5,K5),krd),skK) at {82} in copy a, a_1
+
+event InstallC(e5,K5) at {87} in copy a, a_1 (goal)
+
+The event InstallC(e5,K5) is executed at {87} in copy a, a_1.
+A trace has been found.
+RESULT not event(InstallC(e5[],K5[])) is false.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query not attacker(K4[]) is true.
+
+Query not attacker(K5[]) is true.
+
+Query not attacker(K1[]) is true.
+
+Query not attacker(K3[]) is false.
+
+Query not attacker_p1(K1[]) is false.
+
+Query not attacker_p1(K2[]) is false.
+
+Query not attacker_p1(K4[]) is false.
+
+Query not event(InstallA(e5[],K5[])) is false.
+
+Query not event(InstallC(e5[],K5[])) is false.
+
+--------------------------------------------------------------
+
+# model=M_O2M_pi2off_leaveB.pv start=2026-12-20T19:48:04Z end=2026-12-20T19:48:05Z rc=0
+# model_sha256=8850f00f830ee940e13260eb88398ffdac3f13944e86865a05aa90e76ae8b82a
+# tool=proverif 2.05 (docker koenyskout/proverif:version2.05)
